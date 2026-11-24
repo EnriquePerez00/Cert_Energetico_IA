@@ -43,6 +43,7 @@ class FilingCasuistryAgent(BaseAgent):
         pkg.pdf_present = val.pdf_present
         pkg.xml_pdf_consistent = val.xml_pdf_consistent
         pkg.representation_verified = val.representation_verified
+        pkg.attachments_valid = val.attachments_valid
         pkg.ready_to_file = val.ready_to_file
         pkg.blocking_reasons = val.blocking_reasons
         pkg.checklist = val.checklist

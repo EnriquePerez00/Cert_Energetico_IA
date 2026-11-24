@@ -107,6 +107,7 @@ class TechnicalCalcAgent(BaseAgent):
                     category="envolvente",
                     estimated_saving_pct=18.0,
                     estimated_cost_eur=round(surf * 55.0, 0),
+                    payback_years=7.5,
                     priority="alta",
                     justification="Inmueble con catalogación patrimonial en Barcelona: se evita SATE exterior para preservar la fachada.",
                 )
@@ -118,6 +119,7 @@ class TechnicalCalcAgent(BaseAgent):
                     category="envolvente",
                     estimated_saving_pct=24.0,
                     estimated_cost_eur=round(surf * 85.0, 0),
+                    payback_years=8.5,
                     priority="alta",
                     justification=f"Edificio de {anio} (previo a CTE 2006) con alta transmitancia térmica en zona {draft.climate_zone}.",
                 )
@@ -129,6 +131,7 @@ class TechnicalCalcAgent(BaseAgent):
                 category="instalaciones",
                 estimated_saving_pct=28.0,
                 estimated_cost_eur=6500.0 if expediente.familia == FamiliaEdificacion.A_VIVIENDA_EXISTENTE else 18500.0,
+                payback_years=6.0 if expediente.familia == FamiliaEdificacion.A_VIVIENDA_EXISTENTE else 5.5,
                 priority="alta",
                 justification="Reduce drásticamente emisiones de CO₂ y consumo de energía primaria no renovable.",
             )
@@ -146,12 +149,20 @@ class TechnicalCalcAgent(BaseAgent):
                     category="renovables_iluminacion",
                     estimated_saving_pct=20.0,
                     estimated_cost_eur=12000.0,
+                    payback_years=4.5,
                     priority="media",
                     justification="Alto potencial de autoconsumo en zona climática C2 (Barcelona) y reducción de demanda terciaria/comunitaria.",
                 )
             )
 
         draft.recommended_measures = measures
+        draft.usage_recommendations = [
+            "Mantener la temperatura de consigna entre 19–21 °C en calefacción (invierno) y 25–26 °C en refrigeración (verano).",
+            "Ventilar la vivienda de forma cruzada durante 5–10 minutos diarios a primera hora para renovar el aire sin enfriar cerramientos.",
+            "Aprovechar protecciones solares (persianas y toldos) en verano en las horas de máxima insolación y la radiación solar en invierno.",
+            "Realizar mantenimiento preventivo anual de caldera/aerotermia y limpieza de filtros del aire acondicionado split.",
+            "Ajustar la potencia contratada y aprovechar franjas horarias valle en consumos eléctricos diferibles.",
+        ]
         draft.ready_for_simulation = bool(
             inm.direccion and inm.superficie_util_m2 and inm.referencia_catastral
         )

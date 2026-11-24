@@ -19,6 +19,7 @@ class FilingValidationResult:
     pdf_present: bool = False
     xml_pdf_consistent: bool = False
     representation_verified: bool = False
+    attachments_valid: bool = True
 
 
 @dataclass

@@ -156,6 +156,23 @@
           "default": null,
           "title": "File Path"
         },
+        "size_bytes": {
+          "default": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
         "uploaded_at": {
           "title": "Uploaded At",
           "type": "string"
@@ -193,6 +210,117 @@
         "filename"
       ],
       "title": "Documento",
+      "type": "object"
+    },
+    "EquipoTermico": {
+      "description": "Equipo térmico identificado (caldera, termo, split, bomba de calor, etc.).",
+      "properties": {
+        "tipo_equipo": {
+          "description": "caldera | termo_electrico | calentador | bomba_calor_split | aerotermia | conductos | radiadores | otro",
+          "title": "Tipo Equipo",
+          "type": "string"
+        },
+        "servicio": {
+          "default": "calefaccion_acs",
+          "description": "acs | calefaccion | refrigeracion | calefaccion_acs | climatizacion",
+          "title": "Servicio",
+          "type": "string"
+        },
+        "marca": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Marca"
+        },
+        "modelo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Modelo"
+        },
+        "potencia_nominal_kw": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Potencia Nominal Kw"
+        },
+        "combustible": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Combustible"
+        },
+        "tecnologia": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "condensacion | atmosferica | estanca | inverter | resistencia_electrica",
+          "title": "Tecnologia"
+        },
+        "anio_instalacion": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Anio Instalacion"
+        },
+        "source": {
+          "default": "chat",
+          "title": "Source",
+          "type": "string"
+        },
+        "source_doc_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Doc Id"
+        }
+      },
+      "required": [
+        "tipo_equipo"
+      ],
+      "title": "EquipoTermico",
       "type": "object"
     },
     "EstadoExpediente": {
@@ -344,6 +472,22 @@
           "title": "Technician Signed",
           "type": "boolean"
         },
+        "signature_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SignatureEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "attachments_valid": {
+          "default": true,
+          "title": "Attachments Valid",
+          "type": "boolean"
+        },
         "ready_to_file": {
           "default": false,
           "title": "Ready To File",
@@ -481,7 +625,7 @@
       "type": "object"
     },
     "InmuebleData": {
-      "description": "Datos estructurados del inmueble con trazabilidad por campo.",
+      "description": "Datos estructurados del inmueble en 4 bloques CEE con trazabilidad por campo.",
       "properties": {
         "direccion": {
           "anyOf": [
@@ -494,6 +638,18 @@
           ],
           "default": null,
           "title": "Direccion"
+        },
+        "escalera_piso_puerta": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Escalera Piso Puerta"
         },
         "municipio": {
           "default": "Barcelona",
@@ -529,6 +685,73 @@
           "default": null,
           "title": "Referencia Catastral"
         },
+        "titular_nombre": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Titular Nombre"
+        },
+        "titular_nif": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Titular Nif"
+        },
+        "motivo_solicitud": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "venta | alquiler | obra_nueva | reforma | ite | uso_publico",
+          "title": "Motivo Solicitud"
+        },
+        "tramita_tercero": {
+          "default": false,
+          "description": "True si presenta el expediente un representante distinto del titular",
+          "title": "Tramita Tercero",
+          "type": "boolean"
+        },
+        "representante_autorizado": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Representante Autorizado"
+        },
+        "representante_nif": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Representante Nif"
+        },
         "superficie_util_m2": {
           "anyOf": [
             {
@@ -553,6 +776,18 @@
           "default": null,
           "title": "Superficie Construida M2"
         },
+        "altura_libre_m": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Altura Libre M"
+        },
         "anio_construccion": {
           "anyOf": [
             {
@@ -564,6 +799,80 @@
           ],
           "default": null,
           "title": "Anio Construccion"
+        },
+        "normativa_termica_aplicable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Normativa Termica Aplicable"
+        },
+        "orientacion": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "N | S | E | O | NE | NO | SE | SO",
+          "title": "Orientacion"
+        },
+        "posicion_en_bloque": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "planta_intermedia | bajo | atico | unifamiliar",
+          "title": "Posicion En Bloque"
+        },
+        "plantas_sobre_rasante": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Plantas Sobre Rasante"
+        },
+        "coordenadas_geo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Coordenadas Geo"
+        },
+        "croquis_catastral_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Croquis Catastral Url"
         },
         "uso_principal": {
           "anyOf": [
@@ -589,7 +898,7 @@
           "default": null,
           "title": "Sistema Constructivo"
         },
-        "sistema_climatizacion": {
+        "tipo_ventanas": {
           "anyOf": [
             {
               "type": "string"
@@ -599,7 +908,34 @@
             }
           ],
           "default": null,
-          "title": "Sistema Climatizacion"
+          "description": "madera | aluminio_sin_rpt | aluminio_con_rpt | pvc",
+          "title": "Tipo Ventanas"
+        },
+        "tipo_vidrio": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "simple | doble_climalit | doble_bajo_emisivo | triple",
+          "title": "Tipo Vidrio"
+        },
+        "protecciones_solares": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "persianas_con_cajon | persianas | toldos | lamas | sin_proteccion",
+          "title": "Protecciones Solares"
         },
         "sistema_acs": {
           "anyOf": [
@@ -613,7 +949,7 @@
           "default": null,
           "title": "Sistema Acs"
         },
-        "titular_nombre": {
+        "sistema_calefaccion": {
           "anyOf": [
             {
               "type": "string"
@@ -623,9 +959,9 @@
             }
           ],
           "default": null,
-          "title": "Titular Nombre"
+          "title": "Sistema Calefaccion"
         },
-        "titular_nif": {
+        "sistema_refrigeracion": {
           "anyOf": [
             {
               "type": "string"
@@ -635,9 +971,9 @@
             }
           ],
           "default": null,
-          "title": "Titular Nif"
+          "title": "Sistema Refrigeracion"
         },
-        "representante_autorizado": {
+        "sistema_climatizacion": {
           "anyOf": [
             {
               "type": "string"
@@ -647,7 +983,14 @@
             }
           ],
           "default": null,
-          "title": "Representante Autorizado"
+          "title": "Sistema Climatizacion"
+        },
+        "equipos_termicos": {
+          "items": {
+            "$ref": "#/$defs/EquipoTermico"
+          },
+          "title": "Equipos Termicos",
+          "type": "array"
         },
         "objeto_registral": {
           "default": "unidad",
@@ -688,7 +1031,7 @@
           "title": "Value"
         },
         "source": {
-          "description": "Origen del dato (ej. chat, doc:catastro, technician)",
+          "description": "Origen del dato (ej. chat, doc:catastro, api:catastro, technician)",
           "title": "Source",
           "type": "string"
         },
@@ -707,6 +1050,23 @@
           "default": false,
           "title": "Validated",
           "type": "boolean"
+        },
+        "needs_confirmation": {
+          "default": false,
+          "title": "Needs Confirmation",
+          "type": "boolean"
+        },
+        "confirmation_question": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confirmation Question"
         },
         "previous_values": {
           "items": {
@@ -783,6 +1143,137 @@
       "title": "SeveridadHallazgo",
       "type": "string"
     },
+    "SignatureEvidence": {
+      "description": "Evidencia criptográfica y de trazabilidad de la firma electrónica del CEE.",
+      "properties": {
+        "provider": {
+          "default": "autofirma_local",
+          "description": "autofirma_local | pades_upload | signaturit | hitl_manual",
+          "title": "Provider",
+          "type": "string"
+        },
+        "status": {
+          "default": "pendiente",
+          "description": "pendiente | solicitada | firmada_verificada | invalida | alterada_post_firma",
+          "title": "Status",
+          "type": "string"
+        },
+        "signature_level": {
+          "default": "QES_PAdES",
+          "description": "QES_PAdES | AES_REPRESENTACION",
+          "title": "Signature Level",
+          "type": "string"
+        },
+        "signer_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Signer Name"
+        },
+        "signer_nif": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Signer Nif"
+        },
+        "issuer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Issuer"
+        },
+        "signed_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Signed At"
+        },
+        "pdf_doc_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pdf Doc Id"
+        },
+        "pdf_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pdf Sha256"
+        },
+        "pades_valid": {
+          "default": false,
+          "title": "Pades Valid",
+          "type": "boolean"
+        },
+        "modified_after_signing": {
+          "default": false,
+          "title": "Modified After Signing",
+          "type": "boolean"
+        },
+        "verifier_engine": {
+          "default": "structural_pades",
+          "title": "Verifier Engine",
+          "type": "string"
+        },
+        "verification_notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Verification Notes",
+          "type": "array"
+        },
+        "external_request_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Request Id"
+        }
+      },
+      "title": "SignatureEvidence",
+      "type": "object"
+    },
     "TechnicalDraft": {
       "properties": {
         "climate_zone": {
@@ -846,6 +1337,13 @@
             "$ref": "#/$defs/TechnicalMeasure"
           },
           "title": "Recommended Measures",
+          "type": "array"
+        },
+        "usage_recommendations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Usage Recommendations",
           "type": "array"
         },
         "ready_for_simulation": {
@@ -928,6 +1426,18 @@
           "title": "Estimated Cost Eur",
           "type": "number"
         },
+        "payback_years": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Payback Years"
+        },
         "priority": {
           "default": "media",
           "title": "Priority",
@@ -951,14 +1461,23 @@
     "TipoDocumento": {
       "enum": [
         "catastro",
+        "recibo_ibi",
         "escritura_nota_simple",
         "plano",
         "factura_energia",
         "ficha_equipo_foto",
+        "foto_placa_caldera_acs",
+        "foto_placa_clima",
+        "foto_ventana_envolvente",
+        "foto_fachada_salon",
         "xml_cee",
         "pdf_cee",
         "justificante_tasa",
         "representacion_titularidad",
+        "declaracion_representacion",
+        "justificante_registro_icaen",
+        "etiqueta_oficial",
+        "informe_cliente",
         "ite_informe",
         "licencia_obras",
         "cedula_habitabilidad",

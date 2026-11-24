@@ -48,13 +48,29 @@ class IcaenFilingConnector(FilingConnector):
                 f"Existen {len(critical)} contradicciones críticas sin resolver en auditoría."
             )
 
-        # 3. Validación presencial y firma del técnico competente (HITL obligatorio)
+        # 3. Validación presencial y firma del técnico competente (HITL obligatorio + integridad PAdES)
         tech = expediente.borrador_tecnico
         pkg = expediente.paquete_registro
         if not tech.technician_validated:
             blockers.append(
                 "Falta validación presencial / revisión técnica por técnico competente habilitado (HITL)."
             )
+
+        sig_ev = pkg.signature_evidence
+        pdf_docs = [d for d in expediente.documentos if d.doc_type == TipoDocumento.PDF_CEE]
+        latest_pdf_sha = pdf_docs[-1].sha256 if pdf_docs else None
+        signature_integrity_ok = pkg.technician_signed
+        if sig_ev is not None:
+            if sig_ev.modified_after_signing or not sig_ev.pades_valid:
+                signature_integrity_ok = False
+                blockers.append(
+                    "Firma electrónica PAdES inválida o documento PDF modificado tras la firma."
+                )
+            elif latest_pdf_sha and sig_ev.pdf_sha256 and latest_pdf_sha != sig_ev.pdf_sha256:
+                signature_integrity_ok = False
+                blockers.append(
+                    "El PDF del CEE actual no coincide con la huella SHA-256 del PDF firmado (alteración post-firma)."
+                )
         if not pkg.technician_signed:
             blockers.append(
                 "Falta firma electrónica del técnico competente habilitado (no se permite firma automática)."
@@ -76,18 +92,31 @@ class IcaenFilingConnector(FilingConnector):
             blockers.append("Inconsistencia detectada entre el archivo XML y el PDF del certificado.")
 
         # 5. Legitimación / titularidad o representación
-        representation_verified = bool(
-            expediente.inmueble.titular_nombre
-            and (
-                TipoDocumento.ESCRITURA_NOTA_SIMPLE in doc_types
-                or TipoDocumento.REPRESENTACION_TITULARIDAD in doc_types
-                or pkg.representation_verified
-            )
+        has_rep_doc = (
+            TipoDocumento.REPRESENTACION_TITULARIDAD in doc_types
+            or TipoDocumento.DECLARACION_REPRESENTACION in doc_types
         )
-        if not representation_verified:
-            blockers.append(
-                "Falta acreditar titularidad o autorización de representación del propietario/promotor."
+        if expediente.inmueble.tramita_tercero:
+            representation_verified = bool(
+                expediente.inmueble.titular_nombre and has_rep_doc
             )
+            if not representation_verified:
+                blockers.append(
+                    "Tramita un tercero: falta autorización o declaración responsable de representación del titular."
+                )
+        else:
+            representation_verified = bool(
+                expediente.inmueble.titular_nombre
+                and (
+                    TipoDocumento.ESCRITURA_NOTA_SIMPLE in doc_types
+                    or has_rep_doc
+                    or pkg.representation_verified
+                )
+            )
+            if not representation_verified:
+                blockers.append(
+                    "Falta acreditar titularidad o autorización de representación del propietario/promotor."
+                )
 
         # 6. Tasa ICAEN confirmada explícitamente (nunca pago automático sin confirmación)
         fee_ok = pkg.fee_status in ("confirmada_usuario", "pagada") or (
@@ -97,6 +126,21 @@ class IcaenFilingConnector(FilingConnector):
             blockers.append(
                 f"Falta confirmación explícita / justificante de tasa autonómica ICAEN ({pkg.fee_amount_eur:.2f} €)."
             )
+
+        # 7. Límites de formato y tamaño de adjuntos para Tràmits gencat (máx. 15 MB por archivo)
+        max_bytes = 15 * 1024 * 1024
+        allowed_exts = {".pdf", ".xml", ".cex", ".jpg", ".jpeg", ".png", ".txt", ".json", ".zip", ".dwg"}
+        oversized = [d.filename for d in expediente.documentos if d.size_bytes and d.size_bytes > max_bytes]
+        bad_ext = [
+            d.filename
+            for d in expediente.documentos
+            if "." in d.filename and f".{d.filename.rsplit('.', 1)[-1].lower()}" not in allowed_exts
+        ]
+        attachments_valid = not oversized and not bad_ext
+        if oversized:
+            blockers.append(f"Adjuntos superan el límite de 15 MB de la sede ICAEN: {', '.join(oversized)}")
+        if bad_ext:
+            blockers.append(f"Adjuntos con formato no admitido por la sede ICAEN: {', '.join(bad_ext)}")
 
         checklist = [
             ChecklistItem(
@@ -148,9 +192,14 @@ class IcaenFilingConnector(FilingConnector):
             ChecklistItem(
                 id="icaen_firma_tecnico",
                 category="hitl",
-                label="Firma electrónica habilitada del técnico competente (HITL)",
+                label="Firma electrónica habilitada e integridad PAdES del técnico (HITL)",
                 required=True,
-                completed=pkg.technician_signed,
+                completed=signature_integrity_ok,
+                notes=(
+                    f"PAdES verificado ({sig_ev.verifier_engine}, SHA-256 {sig_ev.pdf_sha256[:10]}…)"
+                    if sig_ev and sig_ev.pades_valid and sig_ev.pdf_sha256
+                    else (sig_ev.status if sig_ev else ("Confirmada" if pkg.technician_signed else "Pendiente"))
+                ),
             ),
             ChecklistItem(
                 id="icaen_tasa",
@@ -159,6 +208,14 @@ class IcaenFilingConnector(FilingConnector):
                 required=True,
                 completed=fee_ok,
                 notes=pkg.fee_status,
+            ),
+            ChecklistItem(
+                id="icaen_adjuntos_limites",
+                category="casuistica",
+                label="Formatos y límites de tamaño de adjuntos (≤ 15 MB)",
+                required=True,
+                completed=attachments_valid,
+                notes="OK" if attachments_valid else "Revisar tamaño/formato",
             ),
         ]
 
@@ -171,6 +228,7 @@ class IcaenFilingConnector(FilingConnector):
             pdf_present=pdf_present,
             xml_pdf_consistent=xml_pdf_consistent,
             representation_verified=representation_verified,
+            attachments_valid=attachments_valid,
         )
 
     def submit(self, expediente: Expediente) -> SubmissionReceipt:

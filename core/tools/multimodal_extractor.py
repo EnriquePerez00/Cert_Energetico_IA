@@ -43,7 +43,7 @@ DIRECCION_RE = re.compile(
     re.IGNORECASE,
 )
 ESCALERA_PISO_RE = re.compile(
-    r"\b((?:esc\.?|escalera)\s*[A-Z0-9]+\s*,?\s*)?(\d{1,2}[ºª°]\s*[A-Z0-9]{1,3}|bajos?\s*[A-Z0-9]?|[áa]tico\s*[A-Z0-9]?|entresuelo\s*[A-Z0-9]?|principal\s*[A-Z0-9]?)\b",
+    r"\b((?:esc\.?|escalera)\s*[A-Z0-9]+\s*,?\s*)?(\d{1,2}[ºª°]\s*[A-Z0-9ºª°]{1,4}|bajos?\s*[A-Z0-9]?|[áa]tico\s*[A-Z0-9]?|entresuelo\s*[A-Z0-9]?|principal\s*[A-Z0-9]?)",
     re.IGNORECASE,
 )
 ORIENTACION_RE = re.compile(

@@ -7,8 +7,8 @@ plazo_referencia: "Hasta 10 días hábiles para revisión ICAEN y emisión de et
 
 fees_eur:
   A:
-    amount: 11.80
-    description: "Tasa ICAEN orientativa — Vivienda unifamiliar o vivienda individual en bloque"
+    amount: 12.90
+    description: "Tasa ICAEN orientativa — Vivienda individual (salvo exención/bonificación por calificación A o supuesto aplicable)"
   B:
     amount: 35.40
     description: "Tasa ICAEN orientativa — Edificio de obra nueva (proyecto / edificio terminado)"

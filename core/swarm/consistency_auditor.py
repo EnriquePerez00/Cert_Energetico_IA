@@ -239,12 +239,14 @@ class ConsistencyAuditorAgent(BaseAgent):
                 sources=["inmueble.referencia_catastral"],
             )
 
-        # 4. Consistencia XML vs PDF del CEE
+        # 4. Consistencia XML vs PDF del CEE (calificación, referencia catastral, titular)
         xml_docs = [d for d in expediente.documentos if d.doc_type == TipoDocumento.XML_CEE]
         pdf_docs = [d for d in expediente.documentos if d.doc_type == TipoDocumento.PDF_CEE]
         if xml_docs and pdf_docs:
-            xml_rating = xml_docs[-1].extracted_fields.get("xml_rating")
-            pdf_rating = pdf_docs[-1].extracted_fields.get("doc_rating")
+            xml_fields = xml_docs[-1].extracted_fields
+            pdf_fields = pdf_docs[-1].extracted_fields
+            xml_rating = xml_fields.get("xml_rating")
+            pdf_rating = pdf_fields.get("doc_rating")
             if xml_rating and pdf_rating and xml_rating != pdf_rating:
                 self._add_or_keep(
                     existing_resolved,
@@ -258,6 +260,49 @@ class ConsistencyAuditorAgent(BaseAgent):
                         "El ICAEN rechazará el expediente si XML y PDF no coinciden exactamente."
                     ),
                     field_path="paquete_registro.xml_pdf_consistent",
+                    sources=[xml_docs[-1].filename, pdf_docs[-1].filename],
+                )
+
+            # Cruce de referencia catastral entre formulario, XML y PDF
+            cat_candidates: list[tuple[str, str]] = []
+            if ref_cat:
+                cat_candidates.append(("expediente", ref_cat.strip().upper()))
+            if xml_fields.get("referencia_catastral"):
+                cat_candidates.append((xml_docs[-1].filename, str(xml_fields["referencia_catastral"]).strip().upper()))
+            if pdf_fields.get("referencia_catastral"):
+                cat_candidates.append((pdf_docs[-1].filename, str(pdf_fields["referencia_catastral"]).strip().upper()))
+            if len({v for _, v in cat_candidates}) > 1:
+                self._add_or_keep(
+                    existing_resolved,
+                    findings,
+                    key_id="AUD-XML-PDF-CATASTRO",
+                    severity=SeveridadHallazgo.CRITICO,
+                    category="xml_pdf",
+                    title="Discrepancia de referencia catastral entre formulario, XML y PDF",
+                    description=(
+                        "La referencia catastral no coincide exactamente entre el formulario del expediente, "
+                        "el XML de cálculo y el PDF del CEE."
+                    ),
+                    field_path="inmueble.referencia_catastral",
+                    sources=[f"{s}={v}" for s, v in cat_candidates],
+                )
+
+            # Cruce de titular entre XML y PDF si ambos lo declaran
+            xml_tit = (xml_fields.get("titular_nombre") or "").strip().lower()
+            pdf_tit = (pdf_fields.get("titular_nombre") or "").strip().lower()
+            if xml_tit and pdf_tit and xml_tit != pdf_tit:
+                self._add_or_keep(
+                    existing_resolved,
+                    findings,
+                    key_id="AUD-XML-PDF-TITULAR",
+                    severity=SeveridadHallazgo.CRITICO,
+                    category="xml_pdf",
+                    title="Discrepancia de titular entre XML y PDF del CEE",
+                    description=(
+                        f"El titular en XML ('{xml_fields.get('titular_nombre')}') no coincide con el PDF "
+                        f"('{pdf_fields.get('titular_nombre')}')."
+                    ),
+                    field_path="inmueble.titular_nombre",
                     sources=[xml_docs[-1].filename, pdf_docs[-1].filename],
                 )
 

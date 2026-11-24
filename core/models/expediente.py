@@ -73,6 +73,10 @@ class TipoDocumento(str, Enum):
     PDF_CEE = "pdf_cee"
     JUSTIFICANTE_TASA = "justificante_tasa"
     REPRESENTACION_TITULARIDAD = "representacion_titularidad"
+    DECLARACION_REPRESENTACION = "declaracion_representacion"
+    JUSTIFICANTE_REGISTRO_ICAEN = "justificante_registro_icaen"
+    ETIQUETA_OFICIAL = "etiqueta_oficial"
+    INFORME_CLIENTE = "informe_cliente"
     ITE_INFORME = "ite_informe"
     LICENCIA_OBRAS = "licencia_obras"
     CEDULA_HABITABILIDAD = "cedula_habitabilidad"
@@ -150,7 +154,11 @@ class InmuebleData(BaseModel):
     motivo_solicitud: Optional[str] = Field(
         default=None, description="venta | alquiler | obra_nueva | reforma | ite | uso_publico"
     )
+    tramita_tercero: bool = Field(
+        default=False, description="True si presenta el expediente un representante distinto del titular"
+    )
     representante_autorizado: Optional[str] = None
+    representante_nif: Optional[str] = None
 
     # Bloque 2: Geometría y características generales
     superficie_util_m2: Optional[float] = None
@@ -446,6 +454,7 @@ class TechnicalMeasure(BaseModel):
     category: str
     estimated_saving_pct: float
     estimated_cost_eur: float
+    payback_years: Optional[float] = None
     priority: str = "media"
     justification: str
 
@@ -459,12 +468,41 @@ class TechnicalDraft(BaseModel):
     primary_energy_kwh_m2: Optional[float] = None
     co2_kg_m2: Optional[float] = None
     recommended_measures: list[TechnicalMeasure] = Field(default_factory=list)
+    usage_recommendations: list[str] = Field(default_factory=list)
     ready_for_simulation: bool = False
     technician_validated: bool = False
     technician_name: Optional[str] = None
     technician_collegiate_no: Optional[str] = None
     inspection_date: Optional[str] = None
     technician_notes: Optional[str] = None
+
+
+class SignatureEvidence(BaseModel):
+    """Evidencia criptográfica y de trazabilidad de la firma electrónica del CEE."""
+
+    provider: str = Field(
+        default="autofirma_local",
+        description="autofirma_local | pades_upload | signaturit | hitl_manual",
+    )
+    status: str = Field(
+        default="pendiente",
+        description="pendiente | solicitada | firmada_verificada | invalida | alterada_post_firma",
+    )
+    signature_level: str = Field(
+        default="QES_PAdES",
+        description="QES_PAdES | AES_REPRESENTACION",
+    )
+    signer_name: Optional[str] = None
+    signer_nif: Optional[str] = None
+    issuer: Optional[str] = None
+    signed_at: Optional[str] = None
+    pdf_doc_id: Optional[str] = None
+    pdf_sha256: Optional[str] = None
+    pades_valid: bool = False
+    modified_after_signing: bool = False
+    verifier_engine: str = "structural_pades"
+    verification_notes: list[str] = Field(default_factory=list)
+    external_request_id: Optional[str] = None
 
 
 class FilingPackage(BaseModel):
@@ -479,6 +517,8 @@ class FilingPackage(BaseModel):
     xml_pdf_consistent: bool = False
     representation_verified: bool = False
     technician_signed: bool = False
+    signature_evidence: Optional[SignatureEvidence] = None
+    attachments_valid: bool = True
     ready_to_file: bool = False
     blocking_reasons: list[str] = Field(default_factory=list)
     submission_reference: Optional[str] = None
@@ -572,6 +612,13 @@ class Expediente(BaseModel):
     @property
     def familia_label(self) -> str:
         return FAMILIA_LABELS.get(self.familia, self.familia.value)
+
+    @property
+    def vigencia_max_anos(self) -> int:
+        """Vigencia legal RD 390/2021: 10 años general; 5 años si calificación energética es G."""
+        if (self.borrador_tecnico.estimated_rating or "").strip().upper() == "G":
+            return 5
+        return 10
 
     @property
     def progreso_pct(self) -> int:

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -193,6 +193,92 @@ def create_app(
     ):
         exp = orchestrator.hitl_sign_technician(case_id, technician_name=technician_name)
         return _render_workspace_oob(request, exp, active_tab="fases")
+
+    @app.post("/cases/{case_id}/hitl/sign-upload", response_class=HTMLResponse)
+    async def hitl_sign_upload(
+        request: Request,
+        case_id: str,
+        signed_pdf: UploadFile = File(...),
+        technician_name: str = Form("Arq. Marc Soler"),
+    ):
+        data = await signed_pdf.read()
+        exp = orchestrator.hitl_sign_upload_pdf(
+            case_id,
+            filename=signed_pdf.filename or "cee_firmado.pdf",
+            pdf_bytes=data,
+            technician_name=technician_name,
+        )
+        return _render_workspace_oob(request, exp, active_tab="fases")
+
+    @app.get("/cases/{case_id}/reports/icaen")
+    async def report_icaen(case_id: str, format: str = "html"):
+        from core.reports import render_icaen_dossier_html, render_pdf_or_html
+
+        exp = store.get(case_id)
+        if not exp:
+            raise HTTPException(status_code=404, detail="Expediente no encontrado")
+        html = render_icaen_dossier_html(exp)
+        content, media_type, ext = render_pdf_or_html(html, prefer_pdf=(format.lower() == "pdf"))
+        disposition = "attachment" if ext == ".pdf" else "inline"
+        return Response(
+            content=content,
+            media_type=media_type,
+            headers={"Content-Disposition": f'{disposition}; filename="dossier_icaen_{exp.id}{ext}"'},
+        )
+
+    @app.get("/cases/{case_id}/reports/cliente")
+    async def report_cliente(case_id: str, format: str = "html"):
+        from core.reports import render_client_report_html, render_pdf_or_html
+
+        exp = store.get(case_id)
+        if not exp:
+            raise HTTPException(status_code=404, detail="Expediente no encontrado")
+        html = render_client_report_html(exp)
+        content, media_type, ext = render_pdf_or_html(html, prefer_pdf=(format.lower() == "pdf"))
+        disposition = "attachment" if ext == ".pdf" else "inline"
+        return Response(
+            content=content,
+            media_type=media_type,
+            headers={"Content-Disposition": f'{disposition}; filename="informe_cliente_{exp.id}{ext}"'},
+        )
+
+    @app.get("/cases/{case_id}/reports/package.zip")
+    async def report_zip_package(case_id: str):
+        from core.reports import build_icaen_zip_package
+
+        exp = store.get(case_id)
+        if not exp:
+            raise HTTPException(status_code=404, detail="Expediente no encontrado")
+        zip_bytes = build_icaen_zip_package(exp)
+        return Response(
+            content=zip_bytes,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="Paquete_ICAEN_{exp.id}.zip"'},
+        )
+
+    @app.get("/api/cases/{case_id}/signing/autofirma-intent")
+    async def api_autofirma_intent(case_id: str):
+        from connectors.signing import get_signing_provider
+        from core.reports import render_icaen_dossier_html
+
+        exp = store.get(case_id)
+        if not exp:
+            raise HTTPException(status_code=404, detail="Expediente no encontrado")
+        provider = get_signing_provider("autofirma_local")
+        draft_bytes = render_icaen_dossier_html(exp).encode("utf-8")
+        payload = provider.request_signature(
+            exp,
+            pdf_bytes=draft_bytes,
+            filename=f"CEE_{exp.id}.pdf",
+        )
+        return {
+            "provider_id": payload.provider_id,
+            "status": payload.status,
+            "launch_url": payload.launch_url,
+            "external_request_id": payload.external_request_id,
+            "instructions": payload.instructions,
+            "metadata": payload.metadata,
+        }
 
     @app.post("/cases/{case_id}/hitl/confirm-fee", response_class=HTMLResponse)
     async def hitl_confirm_fee(request: Request, case_id: str):

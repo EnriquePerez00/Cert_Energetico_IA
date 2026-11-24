@@ -85,16 +85,23 @@ class DocumentClassifierTool:
             return TipoDocumento.PDF_CEE
 
         # Sesión fotográfica guiada de 2 minutos (4 fotos específicas)
+        fname_low = filename.lower()
         if any(k in low for k in ("caldera", "termo", "calentador", "acs", "junkers", "vaillant", "baxi", "saunier", "ferroli", "ariston")):
             return TipoDocumento.FOTO_PLACA_CALDERA_ACS
 
-        if any(k in low for k in ("split", "aire acondicionado", "aire_acondicionado", "clima", "compresor", "daikin", "mitsubishi", "fujitsu", "aerotermia")):
+        if any(k in low for k in ("split", "aire acondicionado", "aire_acondicionado", "climatiz", "compresor", "daikin", "mitsubishi", "fujitsu", "aerotermia")):
             return TipoDocumento.FOTO_PLACA_CLIMA
+
+        if any(k in fname_low for k in ("fachada", "balcon", "balcón", "vista_general")) or (
+            any(k in low for k in ("fachada", "vista general", "balcón", "balcon"))
+            and not any(k in fname_low for k in ("ventana", "carpinter", "vidrio"))
+        ):
+            return TipoDocumento.FOTO_FACHADA_SALON
 
         if any(k in low for k in ("ventana", "carpinter", "vidrio", "climalit", "marco", "persiana", "rpt")):
             return TipoDocumento.FOTO_VENTANA_ENVOLVENTE
 
-        if any(k in low for k in ("fachada", "salon", "salón", "balcon", "balcón", "exterior", "vista_general")):
+        if any(k in low for k in ("salon", "salón", "exterior")):
             return TipoDocumento.FOTO_FACHADA_SALON
 
         if is_image or any(k in low for k in ("placa", "equipo", "bomba de calor", "pegatina")):

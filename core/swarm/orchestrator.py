@@ -476,6 +476,100 @@ class CaseOrchestratorAgent(BaseAgent):
         )
         return self.store.save(exp)
 
+    def hitl_sign_upload_pdf(
+        self,
+        expediente_id: str,
+        filename: str,
+        pdf_bytes: bytes,
+        technician_name: str = "Arq. Marc Soler",
+        provider_id: str = "autofirma_local",
+    ) -> Expediente:
+        """Registra un PDF del CEE firmado con PAdES (AutoFirma/CE3X), verifica su integridad y congela SHA-256."""
+        from connectors.signing import get_signing_provider
+        from core.models.expediente import Documento, EstadoValidacionDoc, TipoDocumento
+
+        exp = self.store.get(expediente_id)
+        if not exp:
+            raise KeyError(expediente_id)
+
+        provider = get_signing_provider(provider_id)
+        evidence = provider.verify_signed_pdf(
+            pdf_bytes,
+            filename=filename,
+            expected_signer_name=technician_name,
+        )
+
+        saved_path = self.store.save_upload(expediente_id, filename, pdf_bytes)
+        sha256_hex = evidence.pdf_sha256 or ""
+
+        doc = Documento(
+            filename=filename,
+            doc_type=TipoDocumento.PDF_CEE,
+            mime_type="application/pdf",
+            file_path=str(saved_path),
+            size_bytes=len(pdf_bytes),
+            sha256=sha256_hex,
+            validation_status=(
+                EstadoValidacionDoc.VALIDO
+                if evidence.pades_valid and not evidence.modified_after_signing
+                else EstadoValidacionDoc.INCONSISTENTE
+            ),
+            confidence=1.0 if evidence.pades_valid else 0.4,
+            summary=(
+                f"PDF CEE firmado ({evidence.status}) — SHA-256: {sha256_hex[:12]}…"
+            ),
+            notes=list(evidence.verification_notes),
+        )
+        evidence.pdf_doc_id = doc.id
+        exp.documentos.append(doc)
+        exp.paquete_registro.signature_evidence = evidence
+        exp.paquete_registro.pdf_present = True
+        exp.paquete_registro.technician_signed = bool(
+            evidence.pades_valid and not evidence.modified_after_signing
+        )
+
+        self.record_trace(
+            exp,
+            action="hitl_pades_verification",
+            summary=(
+                f"Verificación PAdES ({evidence.verifier_engine}): estado={evidence.status}, "
+                f"SHA-256={sha256_hex[:12]}…."
+            ),
+            details={
+                "provider": evidence.provider,
+                "status": evidence.status,
+                "pades_valid": evidence.pades_valid,
+                "modified_after_signing": evidence.modified_after_signing,
+                "pdf_sha256": sha256_hex,
+            },
+        )
+        self.filing_agent.evaluate(exp)
+        self._sync_state_machine(exp)
+
+        if exp.paquete_registro.technician_signed:
+            msg = (
+                f"**Firma electrónica PAdES verificada** en `{filename}` "
+                f"(motor `{evidence.verifier_engine}`, SHA-256 `{sha256_hex[:12]}…`). "
+                f"Estado del expediente: **{exp.estado.value}**."
+            )
+        else:
+            notes_str = " ".join(evidence.verification_notes)
+            msg = (
+                f"**Firma electrónica RECHAZADA** en `{filename}` (`{evidence.status}`). "
+                f"{notes_str}"
+            )
+
+        exp.mensajes.append(
+            ChatMessage(
+                role="technician",
+                content=msg,
+                attachments=[filename],
+                quick_actions=self._build_quick_actions(exp),
+                agents_invoked=[self.filing_agent.name],
+            )
+        )
+        return self.store.save(exp)
+
     def hitl_confirm_fee(self, expediente_id: str) -> Expediente:
         exp = self.store.get(expediente_id)
         if not exp:

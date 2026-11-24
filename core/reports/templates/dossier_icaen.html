@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dossier de Presentación ICAEN — {{ expediente.id }}</title>
+  <style>
+    @page { size: A4; margin: 16mm 14mm; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; font-size: 12px; line-height: 1.45; margin: 0; padding: 20px; background: #fff; }
+    .container { max-width: 820px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #047857; padding-bottom: 12px; margin-bottom: 18px; }
+    .title { font-size: 18px; font-weight: 700; color: #064e3b; margin: 0; }
+    .subtitle { font-size: 12px; color: #475569; margin: 4px 0 0; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .badge-warn { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+    .badge-err { background: #ffe4e6; color: #9f1239; border-color: #fecdd3; }
+    h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: #065f46; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin: 18px 0 10px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px; }
+    .field-label { font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 600; }
+    .field-val { font-size: 12px; color: #0f172a; font-weight: 500; }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11px; }
+    th, td { border: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #f1f5f9; font-weight: 600; color: #334155; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
+    .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 12px; background: #fff; margin-top: 8px; }
+    .alert { border-left: 4px solid #d97706; background: #fffbeb; padding: 8px 12px; margin-top: 8px; font-size: 11px; }
+    .ok { color: #047857; font-weight: 700; }
+    .ko { color: #be123c; font-weight: 700; }
+    .footer { margin-top: 24px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 10px; color: #64748b; display: flex; justify-content: space-between; }
+    @media print { body { padding: 0; } .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <div class="field-label">Dossier de Presentación Telemática · {{ pkg.portal_name }}</div>
+        <h1 class="title">Expediente {{ expediente.id }} — {{ expediente.titulo }}</h1>
+        <p class="subtitle">{{ expediente.familia_label }} · Motivo: {{ inmueble.motivo_solicitud or expediente.disparador or 'No especificado' }} · Vigencia máx.: {{ vigencia_anos }} años</p>
+      </div>
+      <div style="text-align:right">
+        <span class="badge {% if not pkg.ready_to_file %}badge-warn{% endif %}">{{ expediente.estado.value }}</span>
+        <div class="mono" style="margin-top:6px; color:#475569">Generado: {{ generated_at[:19] }} UTC</div>
+      </div>
+    </div>
+
+    <h2>1. Datos de Solicitud e Identificación del Inmueble</h2>
+    <div class="grid">
+      <div><div class="field-label">Dirección completa</div><div class="field-val">{{ inmueble.direccion or 'Pendiente' }} {{ inmueble.escalera_piso_puerta or '' }}</div></div>
+      <div><div class="field-label">Municipio / CP / CC.AA.</div><div class="field-val">{{ inmueble.municipio }} ({{ inmueble.codigo_postal or '—' }}) · {{ inmueble.ccaa }}</div></div>
+      <div><div class="field-label">Referencia Catastral</div><div class="field-val mono">{{ inmueble.referencia_catastral or 'Pendiente' }}</div></div>
+      <div><div class="field-label">Objeto registral ICAEN</div><div class="field-val">{{ pkg.object_type }}</div></div>
+      <div><div class="field-label">Año construcción / Normativa</div><div class="field-val">{{ inmueble.anio_construccion or '—' }} · {{ inmueble.normativa_termica_aplicable or '—' }}</div></div>
+      <div><div class="field-label">Superficie útil / construida</div><div class="field-val">{{ inmueble.superficie_util_m2 or '—' }} m² útiles / {{ inmueble.superficie_construida_m2 or '—' }} m² construidos</div></div>
+      <div><div class="field-label">Titular / Promotor</div><div class="field-val">{{ inmueble.titular_nombre or 'Pendiente' }} {% if inmueble.titular_nif %}({{ inmueble.titular_nif }}){% endif %}</div></div>
+      <div><div class="field-label">Representación</div><div class="field-val">{% if inmueble.tramita_tercero %}Tramita tercero: {{ inmueble.representante_autorizado or 'Por acreditar' }} {% if inmueble.representante_nif %}({{ inmueble.representante_nif }}){% endif %}{% else %}Titular directo{% endif %}</div></div>
+    </div>
+
+    <h2>2. Calificación Energética y Validación Técnica ({{ draft.software_target }})</h2>
+    <div class="grid">
+      <div><div class="field-label">Calificación obtenida</div><div class="field-val" style="font-size:16px; font-weight:700; color:#065f46">Letra {{ rating }} (Zona climática {{ draft.climate_zone }})</div></div>
+      <div><div class="field-label">Consumo EP no renovable / Emisiones CO₂</div><div class="field-val">{{ draft.primary_energy_kwh_m2 or '—' }} kWh/m²·año · {{ draft.co2_kg_m2 or '—' }} kg CO₂/m²·año</div></div>
+      <div><div class="field-label">Técnico competente habilitado</div><div class="field-val">{{ draft.technician_name or 'Pendiente' }} {% if draft.technician_collegiate_no %}(Col. {{ draft.technician_collegiate_no }}){% endif %}</div></div>
+      <div><div class="field-label">Fecha inspección presencial</div><div class="field-val">{{ draft.inspection_date or 'Pendiente' }}</div></div>
+      <div style="grid-column: 1 / -1;"><div class="field-label">Resumen envolvente e instalaciones</div><div class="field-val">{{ draft.envelope_summary }} {{ draft.installations_summary }}</div></div>
+    </div>
+
+    <h2>3. Verificación Pre-Envío (5 Controles Críticos + Integridad de Firma)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:45%">Control ICAEN / Guardarraíl HITL</th>
+          <th style="width:15%">Estado</th>
+          <th>Detalle / Evidencia</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in pkg.checklist %}
+        <tr>
+          <td><strong>{{ item.label }}</strong></td>
+          <td>{% if item.completed %}<span class="ok">✓ SUPERADO</span>{% else %}<span class="ko">✗ PENDIENTE</span>{% endif %}</td>
+          <td>{{ item.notes or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if pkg.signature_evidence %}
+    <div class="box">
+      <div class="field-label">Evidencia Criptográfica de Firma Electrónica (PAdES)</div>
+      <div style="margin-top:4px; font-size:11px;">
+        <strong>Proveedor:</strong> {{ pkg.signature_evidence.provider }} ({{ pkg.signature_evidence.verifier_engine }}) ·
+        <strong>Estado:</strong> {{ pkg.signature_evidence.status }} ·
+        <strong>Firmante:</strong> {{ pkg.signature_evidence.signer_name or '—' }} {% if pkg.signature_evidence.signer_nif %}({{ pkg.signature_evidence.signer_nif }}){% endif %}<br/>
+        <strong>SHA-256 PDF firmado:</strong> <span class="mono">{{ pkg.signature_evidence.pdf_sha256 or '—' }}</span> ·
+        <strong>Alterado post-firma:</strong> {{ 'SÍ (BLOQUEADO)' if pkg.signature_evidence.modified_after_signing else 'NO' }}
+      </div>
+    </div>
+    {% endif %}
+
+    <h2>4. Inventario Documental y Tasa Autonómica ({{ "%.2f"|format(pkg.fee_amount_eur) }} €)</h2>
+    <p style="margin:4px 0 8px;"><strong>Estado tasa ICAEN:</strong> {{ pkg.fee_status }} — {{ pkg.fee_description }}</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Archivo</th>
+          <th>Tipo</th>
+          <th>Validación</th>
+          <th>Tamaño</th>
+          <th>Huella SHA-256</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in expediente.documentos %}
+        <tr>
+          <td>{{ d.filename }}</td>
+          <td class="mono">{{ d.doc_type.value }}</td>
+          <td>{{ d.validation_status.value }}</td>
+          <td>{{ "%.1f"|format((d.size_bytes or 0) / 1024) }} KB</td>
+          <td class="mono">{{ (d.sha256 or '—')[:16] }}{% if d.sha256 %}…{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">Sin documentos adjuntos todavía.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h2>5. Anexo de Recomendaciones de Mejora y Pautas de Uso</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Medida propuesta</th>
+          <th>Ahorro est.</th>
+          <th>Coste est.</th>
+          <th>Retorno est.</th>
+          <th>Justificación técnica</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in draft.recommended_measures %}
+        <tr>
+          <td><strong>{{ m.title }}</strong></td>
+          <td>~{{ m.estimated_saving_pct|int }}%</td>
+          <td>{{ "%.0f"|format(m.estimated_cost_eur) }} €</td>
+          <td>{% if m.payback_years %}{{ "%.1f"|format(m.payback_years) }} años{% else %}—{% endif %}</td>
+          <td>{{ m.justification }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">Pendiente de generación de borrador técnico.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if draft.usage_recommendations %}
+    <div class="box">
+      <div class="field-label">Recomendaciones de uso eficiente (RD 390/2021)</div>
+      <ul style="margin:6px 0 0 18px; padding:0;">
+        {% for tip in draft.usage_recommendations %}
+          <li>{{ tip }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if inmueble.tramita_tercero %}
+    <h2>6. Autorización / Declaración Responsable de Representación</h2>
+    <div class="box">
+      <p style="margin:0;">
+        D./Dª <strong>{{ inmueble.titular_nombre or '________________________' }}</strong>, con NIF/NIE
+        <strong>{{ inmueble.titular_nif or '____________' }}</strong>, en calidad de propietario/promotor del inmueble sito en
+        <strong>{{ inmueble.direccion or '________________________' }}</strong> (Ref. Catastral <span class="mono">{{ inmueble.referencia_catastral or '____________________' }}</span>),
+        autoriza expresamente a <strong>{{ inmueble.representante_autorizado or '________________________' }}</strong>
+        (NIF <strong>{{ inmueble.representante_nif or '____________' }}</strong>) para la presentación telemática del
+        Certificado de Eficiencia Energética ante el <strong>{{ pkg.portal_name }}</strong> y la recepción de notificaciones o subsanaciones.
+      </p>
+      <p style="margin:14px 0 0; font-size:11px; color:#475569;">Firma del titular / representante y fecha: ________________________________________</p>
+    </div>
+    {% endif %}
+
+    {% if expediente.alertas_municipales %}
+    <div class="alert">
+      <strong>Avisos territoriales y locales ({{ inmueble.municipio }}):</strong>
+      <ul style="margin:4px 0 0 16px; padding:0;">
+        {% for a in expediente.alertas_municipales %}
+          <li>{{ a }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <div class="footer">
+      <span>Cert_Energetico_IA · Dossier Técnico-Administrativo</span>
+      <span>Justificante: {{ pkg.submission_reference or 'Pendiente de registro' }} · Etiqueta: {{ pkg.label_code or 'Pendiente' }}</span>
+    </div>
+  </div>
+</body>
+</html>
