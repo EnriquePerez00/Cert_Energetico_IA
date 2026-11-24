@@ -1,0 +1,114 @@
+jurisdiction_code: "ES"
+scope: "estatal"
+name: "Normativa Estatal CEE (España)"
+base_regulation: "Real Decreto 390/2021, de 1 de junio, y CTE DB-HE"
+default_validity_years: 10
+rating_g_validity_years: 5
+
+rules:
+  - id: "ES-RD390-VISITA"
+    title: "Visita presencial obligatoria del técnico competente"
+    description: "Conforme al RD 390/2021, el técnico certificador debe realizar al menos una visita presencial al inmueble con una antelación máxima de 3 meses antes de la emisión del certificado."
+    mandatory: true
+    category: "tecnico"
+    applies_to_families: ["A", "C", "D", "E", "F"]
+
+  - id: "ES-RD390-XML-PDF"
+    title: "Generación de archivo XML y PDF con programa reconocido"
+    description: "El cálculo debe realizarse con un documento reconocido por el Ministerio (CE3X, HULC, CERMA, CYPETHERM HE Plus) generando XML y PDF coherentes y firmados."
+    mandatory: true
+    category: "tramitacion"
+    applies_to_families: ["A", "B", "C", "D", "E", "F"]
+
+  - id: "ES-RD390-FIRMA"
+    title: "Firma electrónica del técnico competente habilitado"
+    description: "El certificado debe estar suscrito por técnico competente (arquitecto, arquitecto técnico, ingeniero o ingeniero técnico habilitado). No se permite firma automática sin intervención del profesional."
+    mandatory: true
+    category: "legal"
+    applies_to_families: ["A", "B", "C", "D", "E", "F"]
+
+  - id: "ES-RD390-EXHIBICION"
+    title: "Obligación de exhibición de etiqueta energética"
+    description: "En edificios públicos >250 m² y edificios privados de pública concurrencia >500 m² es obligatorio exhibir la etiqueta energética en lugar visible."
+    mandatory: true
+    category: "exhibicion"
+    applies_to_families: ["D", "E"]
+
+families:
+  A:
+    name: "Vivienda existente en venta o alquiler"
+    software_recommended: "CE3X"
+    mandatory_fields:
+      - "direccion"
+      - "referencia_catastral"
+      - "superficie_util_m2"
+      - "anio_construccion"
+      - "titular_nombre"
+    required_docs:
+      - {id: "doc_catastro", category: "documentacion", label: "Referencia / ficha catastral", required: true}
+      - {id: "doc_titularidad", category: "documentacion", label: "Escritura o nota simple (titularidad)", required: true}
+      - {id: "doc_equipos", category: "documentacion", label: "Fotos/fichas de equipos de climatización y ACS o facturas", required: false}
+  B:
+    name: "Obra nueva"
+    software_recommended: "HULC / CYPETHERM HE Plus"
+    mandatory_fields:
+      - "direccion"
+      - "referencia_catastral"
+      - "superficie_util_m2"
+      - "titular_nombre"
+    required_docs:
+      - {id: "doc_proyecto", category: "documentacion", label: "Proyecto de ejecución / licencia de obras", required: true}
+      - {id: "doc_planos", category: "documentacion", label: "Planos acotados y memoria de calidades", required: true}
+      - {id: "doc_catastro", category: "documentacion", label: "Referencia catastral o parcelaria", required: true}
+  C:
+    name: "Reforma o ampliación mayor"
+    software_recommended: "HULC / CE3X"
+    mandatory_fields:
+      - "direccion"
+      - "referencia_catastral"
+      - "superficie_util_m2"
+      - "anio_construccion"
+      - "titular_nombre"
+    required_docs:
+      - {id: "doc_licencia", category: "documentacion", label: "Licencia / comunicación previa de obras o proyecto de reforma", required: true}
+      - {id: "doc_planos", category: "documentacion", label: "Planos de estado reformado", required: true}
+      - {id: "doc_catastro", category: "documentacion", label: "Ficha catastral", required: true}
+  D:
+    name: "Edificio público >250 m²"
+    software_recommended: "CE3X (Terciario) / CYPETHERM"
+    mandatory_fields:
+      - "direccion"
+      - "referencia_catastral"
+      - "superficie_util_m2"
+      - "anio_construccion"
+      - "titular_nombre"
+    required_docs:
+      - {id: "doc_catastro", category: "documentacion", label: "Ficha catastral del edificio público", required: true}
+      - {id: "doc_planos", category: "documentacion", label: "Planos de superficie útil (>250 m²)", required: true}
+      - {id: "doc_equipos", category: "documentacion", label: "Inventario y fichas de instalaciones térmicas/iluminación", required: true}
+  E:
+    name: "Edificio privado de pública concurrencia >500 m²"
+    software_recommended: "CE3X (Terciario) / CYPETHERM"
+    mandatory_fields:
+      - "direccion"
+      - "referencia_catastral"
+      - "superficie_util_m2"
+      - "anio_construccion"
+      - "titular_nombre"
+    required_docs:
+      - {id: "doc_catastro", category: "documentacion", label: "Ficha catastral del local/edificio", required: true}
+      - {id: "doc_planos", category: "documentacion", label: "Planos de distribución y superficie útil (>500 m²)", required: true}
+      - {id: "doc_equipos", category: "documentacion", label: "Facturas energéticas y fichas de climatización/iluminación", required: true}
+  F:
+    name: "Edificio sujeto a ITE / equivalente"
+    software_recommended: "CE3X (Edificio completo)"
+    mandatory_fields:
+      - "direccion"
+      - "referencia_catastral"
+      - "superficie_util_m2"
+      - "anio_construccion"
+      - "titular_nombre"
+    required_docs:
+      - {id: "doc_ite", category: "documentacion", label: "Informe ITE / IEE o requerimiento de inspección", required: true}
+      - {id: "doc_catastro", category: "documentacion", label: "Ficha catastral de la finca/edificio", required: true}
+      - {id: "doc_titularidad", category: "documentacion", label: "Acreditación de Comunidad de Propietarios / titularidad", required: true}

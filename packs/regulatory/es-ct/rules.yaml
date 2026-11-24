@@ -1,0 +1,63 @@
+jurisdiction_code: "ES-CT"
+scope: "autonomica"
+name: "Cataluña — ICAEN (Institut Català d'Energia)"
+portal_name: "ICAEN — Tràmits gencat (Registre de certificats d'eficiència energètica)"
+connector_id: "es-ct-icaen"
+plazo_referencia: "Hasta 10 días hábiles para revisión ICAEN y emisión de etiqueta; registro obligatorio en 1 mes desde la firma."
+
+fees_eur:
+  A:
+    amount: 11.80
+    description: "Tasa ICAEN orientativa — Vivienda unifamiliar o vivienda individual en bloque"
+  B:
+    amount: 35.40
+    description: "Tasa ICAEN orientativa — Edificio de obra nueva (proyecto / edificio terminado)"
+  C:
+    amount: 24.80
+    description: "Tasa ICAEN orientativa — Reforma o ampliación mayor"
+  D:
+    amount: 50.80
+    description: "Tasa ICAEN orientativa — Edificio público / terciario >250 m²"
+  E:
+    amount: 50.80
+    description: "Tasa ICAEN orientativa — Edificio/local privado de pública concurrencia >500 m²"
+  F:
+    amount: 24.80
+    description: "Tasa ICAEN orientativa — Edificio de viviendas completo (ITE) + complemento por unidad si aplica"
+
+rules:
+  - id: "CT-ICAEN-REGISTRO"
+    title: "Registro telemático obligatorio en el ICAEN"
+    description: "Todo CEE en Cataluña debe tramitarse telemáticamente ante el ICAEN mediante el portal Tràmits gencat adjuntando XML, PDF firmado y justificante de tasa."
+    mandatory: true
+    category: "tramitacion"
+    applies_to_families: ["A", "B", "C", "D", "E", "F"]
+
+  - id: "CT-ICAEN-TASA"
+    title: "Liquidación de tasa autonómica del ICAEN"
+    description: "Requiere confirmación explícita y pago de la tasa ICAEN por el propietario/gestor o técnico (nunca cobro automático sin consentimiento)."
+    mandatory: true
+    category: "tasa"
+    applies_to_families: ["A", "B", "C", "D", "E", "F"]
+
+  - id: "CT-ICAEN-CONTROL"
+    title: "Posible inspección documental o in situ de control ICAEN"
+    description: "El ICAEN realiza controles aleatorios y por discrepancias XML–PDF; las calificaciones A/B o datos incoherentes pueden desencadenar requerimiento de subsanación."
+    mandatory: false
+    category: "control"
+    applies_to_families: ["A", "B", "C", "D", "E", "F"]
+
+  - id: "CT-CEDULA-HABITABILIDAD"
+    title: "Recordatorio: Cédula de habitabilidad en Cataluña (Decret 141/2012)"
+    description: "En operaciones de venta o alquiler de vivienda en Cataluña, además del CEE es habitual y exigible disponer de cédula de habitabilidad vigente."
+    mandatory: false
+    category: "complementaria"
+    applies_to_families: ["A", "B", "C"]
+
+  - id: "CT-AMIANTO-2002"
+    title: "Recordatorio: Certificado / verificación de amianto (inmuebles < 2002)"
+    description: "En inmuebles construidos antes de 2002 en Cataluña (especialmente en reformas, ITE o compraventas), conviene verificar presencia de fibrocemento/amianto."
+    mandatory: false
+    category: "complementaria"
+    applies_to_families: ["A", "C", "D", "E", "F"]
+    condition_max_year: 2002

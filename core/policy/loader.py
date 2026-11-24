@@ -1,0 +1,161 @@
+"""Cargador jerárquico de Policy Packs normativos (Estatal -> CC.AA. -> Municipio)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Optional
+import unicodedata
+
+import yaml
+
+from core.models.expediente import ChecklistItem, FamiliaEdificacion, ReglaTerritorial
+
+
+def _slugify(value: str) -> str:
+    norm = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
+    return norm.strip().lower().replace(" ", "-")
+
+
+@dataclass
+class ResolvedPolicyBundle:
+    ccaa: str
+    municipio: str
+    connector_id: str
+    portal_name: str
+    climate_zone: str
+    plazo_referencia: str
+    software_recommended: str
+    fee_amount_eur: float
+    fee_description: str
+    mandatory_fields: list[str] = field(default_factory=list)
+    rules: list[ReglaTerritorial] = field(default_factory=list)
+    checklist: list[ChecklistItem] = field(default_factory=list)
+    municipal_alerts: list[str] = field(default_factory=list)
+
+
+class PolicyPackLoader:
+    """Lee archivos YAML declarativos desde packs/regulatory/."""
+
+    def __init__(self, packs_root: Optional[str | Path] = None) -> None:
+        default_root = Path(__file__).resolve().parents[2] / "packs" / "regulatory"
+        self.packs_root = Path(packs_root) if packs_root else default_root
+
+    def _load_yaml(self, path: Path) -> dict[str, Any]:
+        if not path.exists():
+            return {}
+        return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+    def resolve(
+        self,
+        ccaa: str,
+        municipio: str,
+        familia: FamiliaEdificacion,
+        anio_construccion: Optional[int] = None,
+        catalogacion_patrimonial: bool = False,
+        vinculado_licencia_obras: bool = False,
+        sujeto_ite: bool = False,
+    ) -> ResolvedPolicyBundle:
+        fam_key = familia.value if familia != FamiliaEdificacion.NO_CLASIFICADA else "A"
+
+        state_data = self._load_yaml(self.packs_root / "es-state" / "rules.yaml")
+
+        ccaa_slug = _slugify(ccaa)
+        ccaa_dir = self.packs_root / ccaa_slug
+        if not (ccaa_dir / "rules.yaml").exists():
+            ccaa_dir = self.packs_root / "_template"
+        ccaa_data = self._load_yaml(ccaa_dir / "rules.yaml")
+
+        mun_slug = _slugify(municipio)
+        mun_path = ccaa_dir / f"{mun_slug}.yaml"
+        if not mun_path.exists():
+            mun_path = self.packs_root / "_template" / "municipio.yaml"
+        mun_data = self._load_yaml(mun_path)
+
+        fam_cfg = (state_data.get("families") or {}).get(fam_key, {})
+        mandatory_fields = list(fam_cfg.get("mandatory_fields", []))
+        software_recommended = fam_cfg.get("software_recommended", "CE3X")
+
+        fee_cfg = (ccaa_data.get("fees_eur") or {}).get(fam_key, {})
+        fee_amount = float(fee_cfg.get("amount", 0.0))
+        fee_desc = str(fee_cfg.get("description", ""))
+
+        rules: list[ReglaTerritorial] = []
+        municipal_alerts: list[str] = []
+
+        for source_data in (state_data, ccaa_data, mun_data):
+            scope = source_data.get("scope", "estatal")
+            j_code = source_data.get("jurisdiction_code", "ES")
+            for raw in source_data.get("rules", []):
+                applies = raw.get("applies_to_families", [])
+                if applies and fam_key not in applies:
+                    continue
+                max_year = raw.get("condition_max_year")
+                if max_year is not None:
+                    if anio_construccion is None or anio_construccion > int(max_year):
+                        continue
+
+                status = "pendiente"
+                if raw.get("category") in ("complementaria", "patrimonio", "municipal"):
+                    status = "alerta"
+
+                regla = ReglaTerritorial(
+                    id=raw["id"],
+                    scope=scope,
+                    jurisdiction_code=j_code,
+                    title=raw["title"],
+                    description=raw["description"],
+                    mandatory=bool(raw.get("mandatory", True)),
+                    category=raw.get("category", "normativa"),
+                    status=status,
+                )
+                rules.append(regla)
+
+                if scope == "municipal" or raw.get("category") in ("complementaria", "patrimonio"):
+                    municipal_alerts.append(f"[{regla.id}] {regla.title}")
+
+        # Alertas contextuales adicionales de Barcelona / Cataluña
+        if anio_construccion is not None and anio_construccion < 2002:
+            if not any("AMIANTO" in a for a in municipal_alerts):
+                municipal_alerts.append(
+                    "[AMIANTO-2002] Inmueble anterior a 2002: verificar ausencia/gestión de amianto."
+                )
+        if catalogacion_patrimonial:
+            municipal_alerts.append(
+                "[BCN-PATRIMONIO-ACTIVO] Inmueble catalogado: revisar restricciones en envolvente/fachada antes de proponer SATE o cambio de carpinterías."
+            )
+        if vinculado_licencia_obras:
+            municipal_alerts.append(
+                "[BCN-LICENCIA-ACTIVA] Vinculado a licencia/comunicado de obras: coordinar CEE de proyecto y de edificio terminado."
+            )
+        if sujeto_ite or (anio_construccion is not None and (2026 - anio_construccion) >= 45):
+            if fam_key == "F" or sujeto_ite:
+                municipal_alerts.append(
+                    "[BCN-ITE-ACTIVA] Edificio >45 años / sujeto a ITE: alinear el CEE del edificio completo con la inspección técnica."
+                )
+
+        checklist = [
+            ChecklistItem(
+                id=item["id"],
+                category=item.get("category", "documentacion"),
+                label=item["label"],
+                required=bool(item.get("required", True)),
+            )
+            for item in fam_cfg.get("required_docs", [])
+        ]
+
+        return ResolvedPolicyBundle(
+            ccaa=ccaa_data.get("jurisdiction_code", ccaa),
+            municipio=mun_data.get("municipio", municipio),
+            connector_id=ccaa_data.get("connector_id", "stub-generic"),
+            portal_name=ccaa_data.get("portal_name", "Registro Autonómico CEE"),
+            climate_zone=mun_data.get("climate_zone", "C2"),
+            plazo_referencia=ccaa_data.get("plazo_referencia", ""),
+            software_recommended=software_recommended,
+            fee_amount_eur=fee_amount,
+            fee_description=fee_desc,
+            mandatory_fields=mandatory_fields,
+            rules=rules,
+            checklist=checklist,
+            municipal_alerts=municipal_alerts,
+        )

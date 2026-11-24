@@ -1,0 +1,43 @@
+jurisdiction_code: "ES-CT-BCN"
+scope: "municipal"
+municipio: "Barcelona"
+ccaa: "ES-CT"
+climate_zone: "C2"
+name: "Municipio de Barcelona — Reglas particulares (MVP v0.1)"
+
+rules:
+  - id: "BCN-LICENCIAS-OBRAS"
+    title: "Vinculación con licencias / comunicaciones previas en Barcelona"
+    description: "En obras nuevas y reformas mayores en Barcelona, el CEE (de proyecto y de edificio terminado) debe coordinarse con la tramitación de licencia o comunicado de obras del Ajuntament de Barcelona."
+    mandatory: true
+    category: "municipal"
+    applies_to_families: ["B", "C"]
+
+  - id: "BCN-ITE-45"
+    title: "ITE obligatoria en Barcelona (edificios > 45 años)"
+    description: "Los edificios de viviendas en Barcelona con antigüedad superior a 45 años deben pasar la ITE; el CEE del edificio completo debe coordinarse con el informe ITE y el certificado de aptitud."
+    mandatory: true
+    category: "municipal"
+    applies_to_families: ["F"]
+
+  - id: "BCN-PATRIMONIO"
+    title: "Verificación de catalogación patrimonial / urbanística en Barcelona"
+    description: "Si el inmueble figura en el Catàleg de Patrimoni Arquitectònic de Barcelona (niveles A, B, C o D), las medidas de mejora en fachada/envolvente pueden estar restringidas o requerir visto bueno patrimonial."
+    mandatory: false
+    category: "patrimonio"
+    applies_to_families: ["A", "C", "D", "E", "F"]
+
+  - id: "BCN-AMIANTO-LOCAL"
+    title: "Aviso municipal Barcelona: gestión de amianto en fincas anteriores a 2002"
+    description: "Barcelona impulsa el censo y retirada segura de amianto en cubiertas, bajantes y depósitos de fincas anteriores a 2002; comprobar en visita técnica e ITE."
+    mandatory: false
+    category: "municipal"
+    applies_to_families: ["A", "C", "D", "E", "F"]
+    condition_max_year: 2002
+
+  - id: "BCN-CEDULA-OPERACION"
+    title: "Recordatorio Barcelona: Cédula de habitabilidad y documentación de operación"
+    description: "Para firmar alquiler o compraventa en Barcelona se recomienda verificar conjuntamente CEE registrado en ICAEN y cédula de habitabilidad vigente."
+    mandatory: false
+    category: "complementaria"
+    applies_to_families: ["A"]

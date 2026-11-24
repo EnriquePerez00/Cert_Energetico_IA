@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block body %}
+<!-- Header -->
+<header class="h-14 bg-slate-900 text-white px-4 flex items-center justify-between shrink-0 border-b border-slate-800">
+  <div class="flex items-center gap-3">
+    <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center font-bold text-slate-950 text-sm">
+      CEE
+    </div>
+    <div>
+      <h1 class="text-sm font-semibold tracking-tight leading-none">Cert_Energetico_IA <span class="text-xs font-normal text-emerald-400">MVP v0.1</span></h1>
+      <p class="text-[11px] text-slate-400">Swarm Multi-Agente · Motor Normativo Cataluña (ICAEN) + Barcelona</p>
+    </div>
+  </div>
+  <div class="flex items-center gap-3">
+    {% if llm_enabled %}
+      <span class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700">Gemini Activo</span>
+    {% else %}
+      <span class="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Modo Determinista Local</span>
+    {% endif %}
+    <button
+      type="button"
+      onclick="document.getElementById('new-case-dialog').showModal()"
+      class="text-xs font-medium bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3 py-1.5 rounded-md transition"
+    >
+      + Nuevo expediente
+    </button>
+  </div>
+</header>
+
+<!-- Split-View Main Container -->
+<main class="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
+  <!-- Panel Izquierdo: Explorador de Expedientes + Detalle 3 pestañas -->
+  <aside class="lg:col-span-5 xl:col-span-5 border-r border-slate-200 bg-white flex flex-col min-h-0 overflow-hidden">
+    <!-- Lista de expedientes -->
+    <div class="border-b border-slate-200 bg-slate-50/70 p-3 max-h-56 overflow-y-auto chat-scroll">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Explorador de Expedientes</h2>
+        <span class="text-[11px] text-slate-400">{{ cases|length }} total</span>
+      </div>
+      {% include "partials/case_list.html" %}
+    </div>
+
+    <!-- Detalle del expediente activo (3 pestañas: Fases, Documentación, Normativa/Casuística) -->
+    <div class="flex-1 min-h-0 overflow-y-auto chat-scroll p-4">
+      {% include "partials/case_detail.html" %}
+    </div>
+  </aside>
+
+  <!-- Panel Principal / Derecho: Chat Conversacional Multimodal -->
+  <section class="lg:col-span-7 xl:col-span-7 flex flex-col min-h-0 bg-slate-50 overflow-hidden">
+    {% include "partials/chat_panel.html" %}
+  </section>
+</main>
+
+<!-- Diálogo nativo <dialog> para crear nuevo expediente -->
+<dialog id="new-case-dialog" class="rounded-xl p-0 shadow-2xl border border-slate-200 w-full max-w-md">
+  <form
+    hx-post="/cases"
+    hx-target="#chat-panel"
+    hx-swap="outerHTML"
+    onsubmit="document.getElementById('new-case-dialog').close()"
+    class="p-5 space-y-4 bg-white"
+  >
+    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+      <h3 class="text-sm font-semibold text-slate-900">Crear nuevo expediente CEE</h3>
+      <button type="button" onclick="document.getElementById('new-case-dialog').close()" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-700 mb-1">Nombre / Dirección del expediente</label>
+      <input type="text" name="titulo" placeholder="Ej. Carrer Provença 185, 3º 2ª" required class="w-full text-sm border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Comunidad Autónoma</label>
+        <select name="ccaa" class="w-full text-sm border border-slate-300 rounded-md px-2.5 py-2 bg-white">
+          <option value="ES-CT" selected>Cataluña (ICAEN)</option>
+          <option value="ES-MD">Madrid (Stub extensible)</option>
+          <option value="ES-VC">C. Valenciana (Stub)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Municipio</label>
+        <input type="text" name="municipio" value="Barcelona" class="w-full text-sm border border-slate-300 rounded-md px-3 py-2" />
+      </div>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-700 mb-1">Perfil de usuario</label>
+      <select name="persona_rol" class="w-full text-sm border border-slate-300 rounded-md px-2.5 py-2 bg-white">
+        <option value="propietario">Propietario / Arrendador / Vendedor</option>
+        <option value="gestor">Promotor / Gestor / Administrador de Fincas</option>
+        <option value="tecnico">Técnico Competente Colaborador (HITL)</option>
+      </select>
+    </div>
+    <div class="flex justify-end gap-2 pt-2">
+      <button type="button" onclick="document.getElementById('new-case-dialog').close()" class="text-xs px-3 py-2 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50">Cancelar</button>
+      <button type="submit" class="text-xs font-medium px-4 py-2 rounded-md bg-emerald-600 text-white hover:bg-emerald-700">Crear expediente</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

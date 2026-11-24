@@ -1,0 +1,1088 @@
+{
+  "$defs": {
+    "AgentTraceEvent": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "agent_name": {
+          "title": "Agent Name",
+          "type": "string"
+        },
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "details": {
+          "additionalProperties": true,
+          "title": "Details",
+          "type": "object"
+        }
+      },
+      "required": [
+        "agent_name",
+        "action",
+        "summary"
+      ],
+      "title": "AgentTraceEvent",
+      "type": "object"
+    },
+    "ChatMessage": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "role": {
+          "description": "user | assistant | system | technician",
+          "title": "Role",
+          "type": "string"
+        },
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "attachments": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Attachments",
+          "type": "array"
+        },
+        "quick_actions": {
+          "items": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "title": "Quick Actions",
+          "type": "array"
+        },
+        "agents_invoked": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Agents Invoked",
+          "type": "array"
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "title": "ChatMessage",
+      "type": "object"
+    },
+    "ChecklistItem": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "completed": {
+          "default": false,
+          "title": "Completed",
+          "type": "boolean"
+        },
+        "notes": {
+          "default": "",
+          "title": "Notes",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "category",
+        "label"
+      ],
+      "title": "ChecklistItem",
+      "type": "object"
+    },
+    "Documento": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "filename": {
+          "title": "Filename",
+          "type": "string"
+        },
+        "doc_type": {
+          "$ref": "#/$defs/TipoDocumento",
+          "default": "otro"
+        },
+        "mime_type": {
+          "default": "application/octet-stream",
+          "title": "Mime Type",
+          "type": "string"
+        },
+        "file_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "File Path"
+        },
+        "uploaded_at": {
+          "title": "Uploaded At",
+          "type": "string"
+        },
+        "validation_status": {
+          "$ref": "#/$defs/EstadoValidacionDoc",
+          "default": "Pendiente"
+        },
+        "extracted_fields": {
+          "additionalProperties": true,
+          "title": "Extracted Fields",
+          "type": "object"
+        },
+        "confidence": {
+          "default": 0.8,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "filename"
+      ],
+      "title": "Documento",
+      "type": "object"
+    },
+    "EstadoExpediente": {
+      "enum": [
+        "Recopilación documental",
+        "Pendiente visita/revisión técnica",
+        "Listo para registro",
+        "En tramitación ICAEN",
+        "Registrado / Etiqueta emitida",
+        "Requiere subsanación"
+      ],
+      "title": "EstadoExpediente",
+      "type": "string"
+    },
+    "EstadoFase": {
+      "enum": [
+        "pendiente",
+        "en_curso",
+        "completada",
+        "bloqueada"
+      ],
+      "title": "EstadoFase",
+      "type": "string"
+    },
+    "EstadoValidacionDoc": {
+      "enum": [
+        "Válido",
+        "Incompleto",
+        "Inconsistente",
+        "Pendiente"
+      ],
+      "title": "EstadoValidacionDoc",
+      "type": "string"
+    },
+    "FamiliaEdificacion": {
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "UNCLASSIFIED"
+      ],
+      "title": "FamiliaEdificacion",
+      "type": "string"
+    },
+    "FaseTramite": {
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/EstadoFase",
+          "default": "pendiente"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "blockers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Blockers",
+          "type": "array"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        }
+      },
+      "required": [
+        "code",
+        "title"
+      ],
+      "title": "FaseTramite",
+      "type": "object"
+    },
+    "FilingPackage": {
+      "properties": {
+        "connector_id": {
+          "default": "es-ct-icaen",
+          "title": "Connector Id",
+          "type": "string"
+        },
+        "portal_name": {
+          "default": "ICAEN — Tràmits gencat (Catalunya)",
+          "title": "Portal Name",
+          "type": "string"
+        },
+        "object_type": {
+          "default": "unidad",
+          "title": "Object Type",
+          "type": "string"
+        },
+        "fee_amount_eur": {
+          "default": 0.0,
+          "title": "Fee Amount Eur",
+          "type": "number"
+        },
+        "fee_description": {
+          "default": "",
+          "title": "Fee Description",
+          "type": "string"
+        },
+        "fee_status": {
+          "default": "pendiente",
+          "description": "pendiente | confirmada_usuario | pagada",
+          "title": "Fee Status",
+          "type": "string"
+        },
+        "xml_present": {
+          "default": false,
+          "title": "Xml Present",
+          "type": "boolean"
+        },
+        "pdf_present": {
+          "default": false,
+          "title": "Pdf Present",
+          "type": "boolean"
+        },
+        "xml_pdf_consistent": {
+          "default": false,
+          "title": "Xml Pdf Consistent",
+          "type": "boolean"
+        },
+        "representation_verified": {
+          "default": false,
+          "title": "Representation Verified",
+          "type": "boolean"
+        },
+        "technician_signed": {
+          "default": false,
+          "title": "Technician Signed",
+          "type": "boolean"
+        },
+        "ready_to_file": {
+          "default": false,
+          "title": "Ready To File",
+          "type": "boolean"
+        },
+        "blocking_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Blocking Reasons",
+          "type": "array"
+        },
+        "submission_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Submission Reference"
+        },
+        "label_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label Code"
+        },
+        "subsanacion_required": {
+          "default": false,
+          "title": "Subsanacion Required",
+          "type": "boolean"
+        },
+        "subsanacion_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subsanacion Reason"
+        },
+        "checklist": {
+          "items": {
+            "$ref": "#/$defs/ChecklistItem"
+          },
+          "title": "Checklist",
+          "type": "array"
+        }
+      },
+      "title": "FilingPackage",
+      "type": "object"
+    },
+    "HallazgoAuditoria": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/SeveridadHallazgo"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "field_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Field Path"
+        },
+        "sources_involved": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources Involved",
+          "type": "array"
+        },
+        "status": {
+          "default": "abierto",
+          "description": "abierto | resuelto | aceptado",
+          "title": "Status",
+          "type": "string"
+        },
+        "resolution_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolution Note"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "severity",
+        "category",
+        "title",
+        "description"
+      ],
+      "title": "HallazgoAuditoria",
+      "type": "object"
+    },
+    "InmuebleData": {
+      "description": "Datos estructurados del inmueble con trazabilidad por campo.",
+      "properties": {
+        "direccion": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Direccion"
+        },
+        "municipio": {
+          "default": "Barcelona",
+          "title": "Municipio",
+          "type": "string"
+        },
+        "ccaa": {
+          "default": "ES-CT",
+          "title": "Ccaa",
+          "type": "string"
+        },
+        "codigo_postal": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Codigo Postal"
+        },
+        "referencia_catastral": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Referencia Catastral"
+        },
+        "superficie_util_m2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Superficie Util M2"
+        },
+        "superficie_construida_m2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Superficie Construida M2"
+        },
+        "anio_construccion": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Anio Construccion"
+        },
+        "uso_principal": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uso Principal"
+        },
+        "sistema_constructivo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sistema Constructivo"
+        },
+        "sistema_climatizacion": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sistema Climatizacion"
+        },
+        "sistema_acs": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sistema Acs"
+        },
+        "titular_nombre": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Titular Nombre"
+        },
+        "titular_nif": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Titular Nif"
+        },
+        "representante_autorizado": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Representante Autorizado"
+        },
+        "objeto_registral": {
+          "default": "unidad",
+          "description": "unidad | edificio | ampliacion",
+          "title": "Objeto Registral",
+          "type": "string"
+        },
+        "catalogacion_patrimonial": {
+          "default": false,
+          "title": "Catalogacion Patrimonial",
+          "type": "boolean"
+        },
+        "vinculado_licencia_obras": {
+          "default": false,
+          "title": "Vinculado Licencia Obras",
+          "type": "boolean"
+        },
+        "sujeto_ite": {
+          "default": false,
+          "title": "Sujeto Ite",
+          "type": "boolean"
+        },
+        "campos_provenance": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ProvenanceValue"
+          },
+          "title": "Campos Provenance",
+          "type": "object"
+        }
+      },
+      "title": "InmuebleData",
+      "type": "object"
+    },
+    "ProvenanceValue": {
+      "description": "Dato estructurado con origen, fecha, confianza y estado de validación.",
+      "properties": {
+        "value": {
+          "title": "Value"
+        },
+        "source": {
+          "description": "Origen del dato (ej. chat, doc:catastro, technician)",
+          "title": "Source",
+          "type": "string"
+        },
+        "updated_at": {
+          "title": "Updated At",
+          "type": "string"
+        },
+        "confidence": {
+          "default": 0.8,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "validated": {
+          "default": false,
+          "title": "Validated",
+          "type": "boolean"
+        },
+        "previous_values": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Previous Values",
+          "type": "array"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "title": "ProvenanceValue",
+      "type": "object"
+    },
+    "ReglaTerritorial": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "scope": {
+          "description": "estatal | autonomica | municipal",
+          "title": "Scope",
+          "type": "string"
+        },
+        "jurisdiction_code": {
+          "title": "Jurisdiction Code",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "mandatory": {
+          "default": true,
+          "title": "Mandatory",
+          "type": "boolean"
+        },
+        "category": {
+          "default": "normativa",
+          "title": "Category",
+          "type": "string"
+        },
+        "status": {
+          "default": "pendiente",
+          "description": "pendiente | cumplida | alerta | no_aplica",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "scope",
+        "jurisdiction_code",
+        "title",
+        "description"
+      ],
+      "title": "ReglaTerritorial",
+      "type": "object"
+    },
+    "SeveridadHallazgo": {
+      "enum": [
+        "info",
+        "advertencia",
+        "critico"
+      ],
+      "title": "SeveridadHallazgo",
+      "type": "string"
+    },
+    "TechnicalDraft": {
+      "properties": {
+        "climate_zone": {
+          "default": "C2",
+          "title": "Climate Zone",
+          "type": "string"
+        },
+        "software_target": {
+          "default": "CE3X",
+          "title": "Software Target",
+          "type": "string"
+        },
+        "envelope_summary": {
+          "default": "",
+          "title": "Envelope Summary",
+          "type": "string"
+        },
+        "installations_summary": {
+          "default": "",
+          "title": "Installations Summary",
+          "type": "string"
+        },
+        "estimated_rating": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimated Rating"
+        },
+        "primary_energy_kwh_m2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Primary Energy Kwh M2"
+        },
+        "co2_kg_m2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Co2 Kg M2"
+        },
+        "recommended_measures": {
+          "items": {
+            "$ref": "#/$defs/TechnicalMeasure"
+          },
+          "title": "Recommended Measures",
+          "type": "array"
+        },
+        "ready_for_simulation": {
+          "default": false,
+          "title": "Ready For Simulation",
+          "type": "boolean"
+        },
+        "technician_validated": {
+          "default": false,
+          "title": "Technician Validated",
+          "type": "boolean"
+        },
+        "technician_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Technician Name"
+        },
+        "technician_collegiate_no": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Technician Collegiate No"
+        },
+        "inspection_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inspection Date"
+        },
+        "technician_notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Technician Notes"
+        }
+      },
+      "title": "TechnicalDraft",
+      "type": "object"
+    },
+    "TechnicalMeasure": {
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "estimated_saving_pct": {
+          "title": "Estimated Saving Pct",
+          "type": "number"
+        },
+        "estimated_cost_eur": {
+          "title": "Estimated Cost Eur",
+          "type": "number"
+        },
+        "priority": {
+          "default": "media",
+          "title": "Priority",
+          "type": "string"
+        },
+        "justification": {
+          "title": "Justification",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "estimated_saving_pct",
+        "estimated_cost_eur",
+        "justification"
+      ],
+      "title": "TechnicalMeasure",
+      "type": "object"
+    },
+    "TipoDocumento": {
+      "enum": [
+        "catastro",
+        "escritura_nota_simple",
+        "plano",
+        "factura_energia",
+        "ficha_equipo_foto",
+        "xml_cee",
+        "pdf_cee",
+        "justificante_tasa",
+        "representacion_titularidad",
+        "ite_informe",
+        "licencia_obras",
+        "cedula_habitabilidad",
+        "certificado_amianto",
+        "otro"
+      ],
+      "title": "TipoDocumento",
+      "type": "string"
+    }
+  },
+  "description": "Modelo canónico único del expediente CEE (schemas/expediente.v1.json).",
+  "properties": {
+    "schema_version": {
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "titulo": {
+      "default": "Nuevo expediente CEE",
+      "title": "Titulo",
+      "type": "string"
+    },
+    "persona_rol": {
+      "default": "propietario",
+      "description": "propietario | gestor | tecnico",
+      "title": "Persona Rol",
+      "type": "string"
+    },
+    "familia": {
+      "$ref": "#/$defs/FamiliaEdificacion",
+      "default": "UNCLASSIFIED"
+    },
+    "disparador": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Disparador"
+    },
+    "estado": {
+      "$ref": "#/$defs/EstadoExpediente",
+      "default": "Recopilación documental"
+    },
+    "inmueble": {
+      "$ref": "#/$defs/InmuebleData"
+    },
+    "fases": {
+      "items": {
+        "$ref": "#/$defs/FaseTramite"
+      },
+      "title": "Fases",
+      "type": "array"
+    },
+    "documentos": {
+      "items": {
+        "$ref": "#/$defs/Documento"
+      },
+      "title": "Documentos",
+      "type": "array"
+    },
+    "reglas_activas": {
+      "items": {
+        "$ref": "#/$defs/ReglaTerritorial"
+      },
+      "title": "Reglas Activas",
+      "type": "array"
+    },
+    "alertas_municipales": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Alertas Municipales",
+      "type": "array"
+    },
+    "hallazgos_auditoria": {
+      "items": {
+        "$ref": "#/$defs/HallazgoAuditoria"
+      },
+      "title": "Hallazgos Auditoria",
+      "type": "array"
+    },
+    "borrador_tecnico": {
+      "$ref": "#/$defs/TechnicalDraft"
+    },
+    "paquete_registro": {
+      "$ref": "#/$defs/FilingPackage"
+    },
+    "next_action": {
+      "default": "Indica la dirección, tipo de inmueble y motivo del certificado (venta, alquiler, obra nueva, reforma, ITE o uso público).",
+      "title": "Next Action",
+      "type": "string"
+    },
+    "mensajes": {
+      "items": {
+        "$ref": "#/$defs/ChatMessage"
+      },
+      "title": "Mensajes",
+      "type": "array"
+    },
+    "trazas_agentes": {
+      "items": {
+        "$ref": "#/$defs/AgentTraceEvent"
+      },
+      "title": "Trazas Agentes",
+      "type": "array"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    }
+  },
+  "title": "Expediente",
+  "type": "object"
+}

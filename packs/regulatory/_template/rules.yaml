@@ -1,0 +1,22 @@
+jurisdiction_code: "ES-TEMPLATE"
+scope: "autonomica"
+name: "Plantilla extensible para otras Comunidades Autónomas (Stub MVP v0.1)"
+portal_name: "Registro Autonómico de CEE (Pendiente de configurar conector específico)"
+connector_id: "stub-generic"
+plazo_referencia: "Según normativa autonómica correspondiente (generalmente 1 mes desde la firma)."
+
+fees_eur:
+  A: {amount: 0.0, description: "Tasa autonómica pendiente de parametrizar"}
+  B: {amount: 0.0, description: "Tasa autonómica pendiente de parametrizar"}
+  C: {amount: 0.0, description: "Tasa autonómica pendiente de parametrizar"}
+  D: {amount: 0.0, description: "Tasa autonómica pendiente de parametrizar"}
+  E: {amount: 0.0, description: "Tasa autonómica pendiente de parametrizar"}
+  F: {amount: 0.0, description: "Tasa autonómica pendiente de parametrizar"}
+
+rules:
+  - id: "TEMPLATE-CCAA-STUB"
+    title: "Modo plantilla extensible (CC.AA. fuera de Cataluña)"
+    description: "Esta Comunidad Autónoma utiliza la plantilla base estatal (RD 390/2021). Añada su pack en packs/regulatory/{ccaa}/rules.yaml y su conector en connectors/filing/ para cobertura completa."
+    mandatory: false
+    category: "extension"
+    applies_to_families: ["A", "B", "C", "D", "E", "F"]

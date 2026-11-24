@@ -1,0 +1,8 @@
+jurisdiction_code: "ES-TEMPLATE-MUN"
+scope: "municipal"
+municipio: "Genérico"
+ccaa: "ES-TEMPLATE"
+climate_zone: "D3"
+name: "Plantilla municipal genérica"
+
+rules: []
