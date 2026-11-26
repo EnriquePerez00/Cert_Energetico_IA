@@ -58,8 +58,8 @@ SIGNATURIT_API_BASE_SANDBOX=https://api.sandbox.signaturit.com
 SIGNATURIT_API_BASE_PROD=https://api.signaturit.com
 
 # Credenciales y seguridad de Webhook
-SIGNATURIT_API_TOKEN=sgn_live_xxxxxxxxxxxxxxxxxxxxxxxxx
-SIGNATURIT_WEBHOOK_SECRET=whsec_xxxxxxxxxxxxxxxxxxxxxxxxx
+SIGNATURIT_API_TOKEN=<TU_SIGNATURIT_API_TOKEN>
+SIGNATURIT_WEBHOOK_SECRET=<TU_SIGNATURIT_WEBHOOK_SECRET>
 SIGNATURIT_CALLBACK_URL=https://tu-dominio.es/webhooks/signaturit
 
 # Opciones de firma por defecto
