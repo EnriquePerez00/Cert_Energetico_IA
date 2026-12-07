@@ -1,0 +1,120 @@
+version: "1.0.0"
+norm_refs: ["ES-RD-390-2021", "ES-CTE-DB-HE"]
+scope: estatal
+description: "Tipología de Certificados CEE por ciclo de vida"
+
+certificate_types:
+
+  CEE_PROYECTO:
+    label: "CEE de Proyecto (Nueva Planta / Gran Reforma)"
+    cee_phase: proyecto
+    lifecycle: EX_ANTE
+    familias: [B, C]
+    status: beta
+    aliases: ["certificado de proyecto", "para la licencia de obras", "visado de proyecto", "antes de construir"]
+    disparadores: [obra_nueva, reforma]
+    normativa_ref: "RD 390/2021 Art. 4 + CTE DB-HE HE0"
+    
+    phases:
+      - code: F1_REDACCION_PROYECTO
+        title: "Redacción de Proyecto (Diseño)"
+        required_inputs:
+          fields: [referencia_catastral, direccion, municipio, zona_climatica, superficie_util_m2, anio_construccion]
+          documents: [proyecto_tecnico]
+        outputs:
+          documents: [pdf_cee, xml_cee, archivo_fuente_motor]
+        gate:
+          id: PUERTA_1_CONFORMIDAD_CTE
+          title: "Puerta 1 — Conformidad CTE DB-HE"
+          advance_when: cumple_exigencias_minimas_cte_dbhe
+          status: beta
+
+  CEE_OBRA_TERMINADA:
+    label: "CEE de Obra Terminada (as-built)"
+    cee_phase: edificio_terminado
+    lifecycle: EX_POST
+    familias: [B, C]
+    status: beta
+    depends_on: CEE_PROYECTO
+    aliases: ["fin de obra", "edificio terminado", "as built", "primera ocupación"]
+    disparadores: [obra_nueva, reforma]
+    normativa_ref: "RD 390/2021 Art. 4 + CTE DB-HE Art. 3.1"
+    
+    phases:
+      - code: F2_FIN_DE_OBRA
+        title: "Fin de Obra (Recepción as-built)"
+        required_inputs:
+          fields: [referencia_catastral, calificacion_previa_proyecto]
+          documents: [pdf_cee_proyecto, libro_edificio, cfo]
+        outputs:
+          documents: [pdf_cee, xml_cee, anexo_variaciones_proyecto]
+        gate:
+          id: PUERTA_2_AS_BUILT_VS_PROYECTO
+          title: "Puerta 2 — Validación as-built vs. Proyecto"
+          advance_when: cfo_suscrito_sin_desviacion_negativa_o_recalculo_justificado
+          status: beta
+
+  CEE_EXISTENTE:
+    label: "CEE de Edificio Existente"
+    cee_phase: existente
+    lifecycle: FASE_UNICA
+    familias: [A, D, E, F]
+    status: production
+    aliases: ["vender mi piso", "alquilar", "etiqueta energética", "etiqueta", "compraventa", "arrendamiento", "ITE", "edificio público", "local"]
+    disparadores: [venta, alquiler, ite, uso_publico]
+    normativa_ref: "RD 390/2021 Art. 2.1 + Art. 6.5 (Visita ≤ 90 días)"
+    
+    phases:
+      - code: FU_DIAGNOSTICO_EXPLOTACION
+        title: "Diagnóstico en Explotación (Inmueble en Uso)"
+        required_inputs:
+          fields: [referencia_catastral, direccion, municipio, anio_construccion, superficie_util_m2, altura_libre_m, titular_nombre, titular_nif, motivo_solicitud]
+          documents: [acta_visita]
+        outputs:
+          documents: [pdf_cee, xml_cee, informe_cliente]
+        gate:
+          id: PUERTA_3_VISITA_PRESENCIAL_Y_VALIDEZ_JURIDICA
+          title: "Puerta 3 — Acreditación Visita ≤ 90d + Validez"
+          advance_when: visita_presencial_en_plazo_90d_y_xml_validado_registro
+          status: production
+
+  CEE_ACTUALIZACION:
+    label: "Actualización / Renovación CEE Existente"
+    cee_phase: existente
+    lifecycle: FASE_UNICA
+    tipo_tramite_cee: actualizacion_renovacion
+    familias: [A, D, E, F]
+    status: beta
+    aliases: ["renovar", "caducado", "actualizar", "certificado vencido"]
+    disparadores: [venta, alquiler, reforma]
+    normativa_ref: "RD 390/2021 Art. 11"
+    
+    phases:
+      - code: FR_RENOVACION
+        title: "Renovación (Por Vencimiento o Reforma)"
+        required_inputs:
+          fields: [codigo_registro_previo, referencia_catastral, direccion]
+          documents: [acta_visita]
+        outputs:
+          documents: [pdf_cee, xml_cee, justificante_baja_registro_anterior]
+        gate:
+          id: PUERTA_4_CANCELACION_REGISTRO_ANTERIOR
+          title: "Puerta 4 — Cancelación Registro Anterior"
+          advance_when: nuevo_expediente_inscrito_y_anterior_dado_baja
+          status: beta
+
+common_filing_phase:
+  code: F_REGISTRO_AUTONOMICO
+  title: "Registro Autonómico + Etiqueta Oficial"
+  gate:
+    id: PUERTA_5_ETIQUETA_OFICIAL
+    title: "Puerta 5 — Inscripción + Etiqueta"
+    advance_when: etiqueta_oficial_expedida_y_numero_registro_confirmado
+    status: production
+
+regional_overrides:
+  ES-CT:
+    portal_name: "ICAEN — Tràmits gencat"
+    connector_id: es-ct-icaen
+    plazo_revision_dias: 10
+    supported_certificate_types: [CEE_PROYECTO, CEE_OBRA_TERMINADA, CEE_EXISTENTE, CEE_ACTUALIZACION]
