@@ -11,3 +11,4 @@ mcp>=1.2.0
 passlib[argon2]>=1.7.4
 itsdangerous>=2.1.0
 
+google-auth>=2.35.0
