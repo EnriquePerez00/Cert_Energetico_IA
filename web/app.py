@@ -878,6 +878,7 @@ def create_app(
         except HTTPException:
             raise
         except Exception as e:
+            raise HTTPException(status_code=500, detail=str(e))
     
     # ============ KPI DASHBOARD ROUTES ============
     
@@ -964,9 +965,5 @@ def create_app(
             raise HTTPException(status_code=500, detail=str(e))
 
     return app
-
-            raise HTTPException(status_code=500, detail=str(e))
-
-
 
 app = create_app()
