@@ -1,10 +1,25 @@
+# Python
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 *$py.class
-.env
-.DS_Store
-data/
 *.egg-info/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project data & artifacts
+data/
 tools/ce3x/bin/
 
