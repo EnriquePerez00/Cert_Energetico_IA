@@ -163,6 +163,7 @@ class TipoDocumento(str, Enum):
     JUSTIFICANTE_REGISTRO_ICAEN = "justificante_registro_icaen"
     ETIQUETA_OFICIAL = "etiqueta_oficial"
     INFORME_CLIENTE = "informe_cliente"
+    INFORME_TECNICO_DOCX = "informe_tecnico_docx"
     ITE_INFORME = "ite_informe"
     LICENCIA_OBRAS = "licencia_obras"
     CEDULA_HABITABILIDAD = "cedula_habitabilidad"
@@ -406,6 +407,8 @@ class InmuebleData(BaseModel):
     referencia_catastral: Optional[str] = None
     titular_nombre: Optional[str] = None
     titular_nif: Optional[str] = None
+    titular_telefono: Optional[str] = None
+    titular_email: Optional[str] = None
     interviniente_calidad: str = Field(
         default="Propietario",
         description="Propietario | Arrendatario | Administrador de fincas | Representante",
@@ -859,6 +862,11 @@ class TechnicalDraft(BaseModel):
     ce3x_project_doc_id: Optional[str] = None
     ce3x_xml_doc_id: Optional[str] = None
     ce3x_xsd_valid: bool = False
+    visit_mode: str = Field(
+        default="presencial",
+        description="presencial | remota_con_datos | no_requiere_proyecto",
+    )
+    visit_data_complete: bool = False
 
 
 class SignatureEvidence(BaseModel):
@@ -958,7 +966,7 @@ def default_fases() -> list[FaseTramite]:
         ),
         FaseTramite(
             code="F3_BORRADOR_TECNICO_HITL",
-            title="3. Borrador técnico y visita/revisión (HITL)",
+            title="3. Informe técnico y visita/ validación cliente",
             status=EstadoFase.PENDIENTE,
             description="Preparación de parámetros de cálculo, medidas de mejora y validación presencial por técnico competente.",
         ),
@@ -996,6 +1004,60 @@ class PendingFieldRequest(BaseModel):
     created_at: str = Field(default_factory=utc_now_iso)
 
 
+class InformeTecnicoSignatureParty(BaseModel):
+    """Evidencia de firma digital individual (técnico certificador o cliente/propietario)."""
+
+    role: str = Field(..., description="technician | client")
+    signer_name: str
+    signer_id_doc: Optional[str] = None  # NIF / NIE / CIF / N.º Colegiado
+    signer_email: Optional[str] = None
+    signed_at: str = Field(default_factory=utc_now_iso)
+    signature_method: str = Field(
+        default="web_canvas_itsdangerous",
+        description="web_canvas_itsdangerous | autofirma_pades | signaturit_qtsp",
+    )
+    signature_image_b64: Optional[str] = None
+    ip_address: Optional[str] = None
+    user_agent: Optional[str] = None
+    document_sha256: Optional[str] = None
+    verification_hash: Optional[str] = None
+
+
+class InformeTecnicoSignatureWorkflow(BaseModel):
+    """Flujo de doble firma digital (técnico en app + cliente por enlace firmado enviado vía email)."""
+
+    status: str = Field(
+        default="borrador",
+        description="borrador | firmado_tecnico | enviado_cliente | firmado_ambos",
+    )
+    document_sha256: Optional[str] = None
+    technician_signature: Optional[InformeTecnicoSignatureParty] = None
+    client_signature: Optional[InformeTecnicoSignatureParty] = None
+    client_email_sent_to: Optional[str] = None
+    client_email_sent_at: Optional[str] = None
+    client_email_provider: Optional[str] = None
+    client_email_message_id: Optional[str] = None
+    client_sign_url: Optional[str] = None
+    signed_docx_doc_id: Optional[str] = None
+    signed_docx_sha256: Optional[str] = None
+
+
+class InformeTecnicoData(BaseModel):
+    """Estado del Informe Técnico de Eficiencia Energética (.docx) referenciado por expediente."""
+
+    caso: Optional[str] = Field(
+        default=None,
+        description="A (Piso/Apartamento) | B (Edificio Plurifamiliar) | C (Unifamiliar)",
+    )
+    caso_manual_override: bool = False
+    docx_doc_id: Optional[str] = None
+    docx_filename: Optional[str] = None
+    docx_sha256: Optional[str] = None
+    last_generated_at: Optional[str] = None
+    overrides: dict[str, Any] = Field(default_factory=dict)
+    firma: InformeTecnicoSignatureWorkflow = Field(default_factory=InformeTecnicoSignatureWorkflow)
+
+
 class Expediente(BaseModel):
     """Modelo canónico único del expediente CEE (schemas/expediente.v1.json)."""
 
@@ -1025,6 +1087,7 @@ class Expediente(BaseModel):
     alertas_municipales: list[str] = Field(default_factory=list)
     hallazgos_auditoria: list[HallazgoAuditoria] = Field(default_factory=list)
     borrador_tecnico: TechnicalDraft = Field(default_factory=TechnicalDraft)
+    informe_tecnico: InformeTecnicoData = Field(default_factory=InformeTecnicoData)
     paquete_registro: FilingPackage = Field(default_factory=FilingPackage)
     tramites_pago: list[TramitePago] = Field(default_factory=list)
     pending_field_requests: list[PendingFieldRequest] = Field(default_factory=list)

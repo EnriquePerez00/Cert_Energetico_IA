@@ -196,10 +196,13 @@ def markdown_to_html_document(md_text: str, title: str = "Documento CEE") -> str
 
 
 def render_template_output(
-    expediente: Expediente, template_id: str, output_format: str = "html"
+    expediente: Expediente, template_id: str, output_format: str = "html", blank: bool = False
 ) -> tuple[bytes, str, str, TemplateDefinition]:
-    """Renderiza un template en el formato solicitado ('md', 'html' o 'pdf')."""
-    rendered, tpl_def = render_template_by_id(expediente, template_id)
+    """Renderiza un template en el formato solicitado ('md', 'html' o 'pdf').
+    
+    Para template 'TPL_ACTA_VISITA', parámetro blank=True genera acta con casillas vacías para rellenar a mano.
+    """
+    rendered, tpl_def = render_template_by_id(expediente, template_id, blank=blank)
     fmt = output_format.lower().strip()
     is_md_tpl = tpl_def.template_file.endswith(".md")
 
@@ -216,9 +219,12 @@ def render_template_output(
 
 
 def render_template_by_id(
-    expediente: Expediente, template_id: str
+    expediente: Expediente, template_id: str, blank: bool = False
 ) -> tuple[str, TemplateDefinition]:
-    """Renderiza cualquier template registrado en la biblioteca por su ID."""
+    """Renderiza cualquier template registrado en la biblioteca por su ID.
+    
+    Para 'TPL_ACTA_VISITA', blank=True genera acta vacía para rellenar manualmente.
+    """
     tpl_def = default_template_library.get_template(template_id)
     if tpl_def is None:
         raise KeyError(f"Template no registrado en biblioteca: {template_id}")
@@ -227,6 +233,7 @@ def render_template_by_id(
     ctx = _common_context(expediente)
     ctx["template_def"] = tpl_def
     ctx["template_readiness"] = readiness
+    ctx["blank_mode"] = blank  # ✅ Pasar parámetro blank a la template
     return tmpl.render(ctx), tpl_def
 
 

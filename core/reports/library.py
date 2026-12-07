@@ -318,13 +318,99 @@ def _borrador_tecnico_readiness(expediente: Expediente) -> tuple[bool, int, int]
     return filled == total, filled, total
 
 
+def _visita_readiness(expediente: Expediente) -> dict[str, Any]:
+    """Evalúa completitud de datos de visita conforme Art. 6.5.2 RD 390/2021 e ICAEN Criterios Art. 4.
+    
+    Sensible a tipología (familia residencial vs. terciario).
+    Retorna dict con 'complete', 'filled', 'total', 'missing', 'photos', 'photos_complete', 'thermal_bridges'.
+    """
+    from core.models.expediente import TipoDocumento, FamiliaEdificacion, EstadoValidacionDoc
+    
+    inm = expediente.inmueble
+    bt = expediente.borrador_tecnico
+    
+    # Tipología: residencial (A/B/C/F) vs terciario (D/E)
+    is_terciario = expediente.familia in (FamiliaEdificacion.D_EDIFICIO_PUBLICO_250, FamiliaEdificacion.E_PUBLICA_CONCURRENCIA_500)
+    
+    checks: dict[str, bool] = {}
+    
+    # ===== ENVOLVENTE (siempre requerida, Art. 6.5.2) =====
+    checks["sistema_constructivo"] = bool(inm.sistema_constructivo and inm.sistema_constructivo.strip())
+    checks["tipo_ventanas"] = bool(inm.tipo_ventanas and inm.tipo_ventanas.strip())
+    checks["tipo_vidrio"] = bool(inm.tipo_vidrio and inm.tipo_vidrio.strip())
+    checks["protecciones_solares"] = bool(inm.protecciones_solares and inm.protecciones_solares.strip())
+    checks["thermal_bridges"] = len(bt.thermal_bridges_checklist) > 0  # >= 1 elemento del checklist (ICAEN Criterios Art. 4)
+    
+    # ===== INSTALACIONES TÉRMICAS (siempre requerida, Art. 6.5.2) =====
+    checks["acs"] = bool(inm.sistema_acs and inm.sistema_acs.strip())
+    checks["calefaccion_climatizacion"] = bool(
+        (inm.sistema_calefaccion and inm.sistema_calefaccion.strip())
+        or (inm.sistema_climatizacion and inm.sistema_climatizacion.strip())
+    )
+    
+    # ===== GEOMETRÍA (soporte para cálculo CEE, siempre requerida) =====
+    checks["superficie_util"] = inm.superficie_util_m2 is not None and inm.superficie_util_m2 > 0
+    checks["altura_libre"] = inm.altura_libre_m is not None and inm.altura_libre_m > 0
+    checks["orientacion"] = bool(inm.orientacion and inm.orientacion.strip())
+    
+    # ===== TERCIARIO ADICIONAL (solo si familia D/E) =====
+    if is_terciario:
+        checks["refrigeracion"] = bool(inm.sistema_refrigeracion and inm.sistema_refrigeracion.strip())
+        checks["ventilacion"] = inm.caudal_ventilacion_m3_h is not None and inm.caudal_ventilacion_m3_h > 0
+        checks["iluminacion_potencia"] = inm.potencia_iluminacion_w_m2 is not None and inm.potencia_iluminacion_w_m2 > 0
+        checks["iluminacion_tipo"] = bool(inm.tipo_luminarias and inm.tipo_luminarias.strip())
+    
+    # ===== FOTOS GUIADAS (Art. 6.5.2 + ICAEN Criterios Art. 4: reportaje fotográfico) =====
+    # Buscar documentos de tipo FOTO_* con estado VALIDO
+    foto_types_required = {
+        TipoDocumento.FOTO_FACHADA_SALON,
+        TipoDocumento.FOTO_VENTANA_ENVOLVENTE,
+        TipoDocumento.FOTO_PLACA_CALDERA_ACS,
+        TipoDocumento.FOTO_PLACA_CLIMA,
+    }
+    fotos_encontradas = {
+        doc.doc_type
+        for doc in expediente.documentos
+        if doc.doc_type in foto_types_required
+        and doc.validation_status in (EstadoValidacionDoc.VALIDO, EstadoValidacionDoc.INCOMPLETO)  # aceptar estados que representen fotos válidas
+    }
+    photos_complete = fotos_encontradas == foto_types_required
+    photos_count = len(fotos_encontradas)
+    
+    # ===== RESULTADO =====
+    filled = sum(1 for v in checks.values() if v)
+    total = len(checks)
+    complete = filled == total and photos_complete
+    
+    missing = [k for k, v in checks.items() if not v]
+    
+    return {
+        "complete": complete,
+        "filled": filled,
+        "total": total,
+        "missing": missing,
+        "photos": fotos_encontradas,
+        "photos_count": photos_count,
+        "photos_complete": photos_complete,
+        "thermal_bridges_checked": len(bt.thermal_bridges_checklist),
+        "is_terciario": is_terciario,
+    }
+
+
 def _is_document_url(url: Optional[str]) -> bool:
     """Determina si una URL apunta a un documento descargable (que se debe abrir en pestaña nueva)."""
     if not url:
         return False
     return any(
         pattern in url
-        for pattern in ["/reports/by-template/", "/documents/", "/reports/icaen", "/reports/acta-visita", "/reports/cliente"]
+        for pattern in [
+            "/reports/by-template/",
+            "/documents/",
+            "/reports/icaen",
+            "/reports/acta-visita",
+            "/reports/cliente",
+            "/informe-tecnico",
+        ]
     )
 
 
@@ -398,6 +484,33 @@ def build_document_tree(expediente: Expediente) -> list[dict[str, Any]]:
                 "is_document": doc.file_path is not None,
             }
         )
+
+    # Informe Técnico Editable (.docx Casos A/B/C) en Fase 3
+    from core.reports.docx_generator import CASO_METADATA, build_informe_view_model
+
+    vm = build_informe_view_model(expediente)
+    caso_code = vm["caso"]
+    comp = vm["completeness"]
+    firma_status = expediente.informe_tecnico.firma.status
+    firma_labels = {
+        "borrador": "Borrador editable",
+        "firmado_tecnico": "Firmado técnico · Pendiente cliente",
+        "enviado_cliente": "Enviado al cliente por email",
+        "firmado_ambos": "Firmado por técnico y cliente",
+    }
+    phase_items.setdefault("F3_BORRADOR_TECNICO_HITL", []).insert(
+        0,
+        {
+            "kind": "informe_tecnico",
+            "name": f"Informe Técnico CEE — {CASO_METADATA[caso_code]['short_title']} (.docx)",
+            "subtitle": f"{comp['filled']}/{comp['total']} campos ({comp['pct']}%) · {firma_labels.get(firma_status, firma_status)}",
+            "available": bool(expediente.informe_tecnico.docx_doc_id),
+            "status_label": firma_labels.get(firma_status, firma_status),
+            "url": f"/cases/{expediente.id}/informe-tecnico",
+            "download_url": f"/cases/{expediente.id}/informe-tecnico/download",
+            "is_document": True,
+        },
+    )
 
     if expediente.borrador_tecnico.estimated_rating:
         bt_complete, bt_filled, bt_total = _borrador_tecnico_readiness(expediente)

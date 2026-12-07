@@ -48,6 +48,7 @@ from core.swarm.filing_casuistry import FilingCasuistryAgent
 from core.swarm.jurisdiction import JurisdictionPolicyAgent
 from core.swarm.technical_calc import TechnicalCalcAgent
 from core.tools.regulatory_library import RegulatoryLibraryTool
+from core.reports.library import _visita_readiness
 
 
 INLINE_SURF_RE = re.compile(r"\b(\d{2,5}(?:[.,]\d{1,2})?)\s*(?:m2|m²)\b", re.IGNORECASE)
@@ -435,16 +436,65 @@ class CaseOrchestratorAgent(BaseAgent):
             fases["F2_INGESTA_AUDITORIA"].status = EstadoFase.EN_CURSO
             fases["F2_INGESTA_AUDITORIA"].blockers = [m.description for m in missing]
 
-        # F3: Borrador técnico y visita/revisión HITL
-        if expediente.borrador_tecnico.technician_validated and not critical:
-            fases["F3_BORRADOR_TECNICO_HITL"].status = EstadoFase.COMPLETADA
-            fases["F3_BORRADOR_TECNICO_HITL"].completed_at = fases["F3_BORRADOR_TECNICO_HITL"].completed_at or now
-            fases["F3_BORRADOR_TECNICO_HITL"].blockers = []
-        elif fases["F2_INGESTA_AUDITORIA"].status == EstadoFase.COMPLETADA:
-            fases["F3_BORRADOR_TECNICO_HITL"].status = EstadoFase.EN_CURSO
-            fases["F3_BORRADOR_TECNICO_HITL"].blockers = ["Pendiente visita presencial y validación por técnico competente (HITL)."]
+        # F3: Informe técnico y visita/ validación cliente
+        # Gate legal DURO conforme Art. 6.5 RD 390/2021 e ICAEN Criterios Art. 4
+        # - Proyecto (cee_phase="proyecto"): NO requiere visita presencial
+        # - Existente/Terminado: visita obligatoria (hasta 90 días) + acta firmada + datos completos
+        
+        cee_phase = expediente.borrador_tecnico.cee_phase or "existente"
+        is_proyecto = cee_phase == "proyecto"
+        visita_readiness = _visita_readiness(expediente)
+        
+        if is_proyecto:
+            # Art. 8 RD 390/2021: CEE de Proyecto no requiere visita presencial
+            expediente.borrador_tecnico.visit_mode = "no_requiere_proyecto"
+            if expediente.borrador_tecnico.technician_validated and not critical:
+                fases["F3_BORRADOR_TECNICO_HITL"].status = EstadoFase.COMPLETADA
+                fases["F3_BORRADOR_TECNICO_HITL"].completed_at = fases["F3_BORRADOR_TECNICO_HITL"].completed_at or now
+                fases["F3_BORRADOR_TECNICO_HITL"].blockers = []
+            elif fases["F2_INGESTA_AUDITORIA"].status == EstadoFase.COMPLETADA:
+                fases["F3_BORRADOR_TECNICO_HITL"].status = EstadoFase.EN_CURSO
+                fases["F3_BORRADOR_TECNICO_HITL"].blockers = ["Pendiente validación del técnico competente (Proyecto no requiere visita presencial)."]
+            else:
+                fases["F3_BORRADOR_TECNICO_HITL"].status = EstadoFase.PENDIENTE
         else:
-            fases["F3_BORRADOR_TECNICO_HITL"].status = EstadoFase.PENDIENTE
+            # Edificio existente/terminado: aplicar Art. 6.5 RD 390/2021 (GATE DURO)
+            # Requisitos: technician_validated + visit_data_complete + acta_visita_firmada + visita ≤ 90 días
+            blockers_f3: list[str] = []
+            
+            if not expediente.borrador_tecnico.technician_validated:
+                blockers_f3.append("Validación técnica no completada (HITL).")
+            
+            if not visita_readiness["complete"]:
+                missing_datos = visita_readiness.get("missing", [])
+                missing_str = ", ".join(missing_datos[:3])  # mostrar top 3
+                blockers_f3.append(f"Datos de visita incompletos: {missing_str}{' ...' if len(missing_datos) > 3 else ''}.")
+                if not visita_readiness["photos_complete"]:
+                    fotos_encontradas = len(visita_readiness.get("photos", set()))
+                    blockers_f3.append(f"Fotos requeridas: {fotos_encontradas}/4 adjuntas (fachada, ventana, caldera/ACS, clima).")
+            
+            if not expediente.paquete_registro.acta_visita_firmada:
+                blockers_f3.append("Acta de visita presencial no firmada (art. 6.5 RD 390/2021).")
+            
+            if blockers_f3:
+                fases["F3_BORRADOR_TECNICO_HITL"].status = EstadoFase.BLOQUEADA
+                fases["F3_BORRADOR_TECNICO_HITL"].blockers = blockers_f3
+            else:
+                # Todos los requisitos cumplidos → F3 COMPLETADA
+                expediente.borrador_tecnico.visit_data_complete = True
+                expediente.borrador_tecnico.visit_mode = "remota_con_datos" if visita_readiness.get("photos_complete") else "presencial"
+                fases["F3_BORRADOR_TECNICO_HITL"].status = EstadoFase.COMPLETADA
+                fases["F3_BORRADOR_TECNICO_HITL"].completed_at = fases["F3_BORRADOR_TECNICO_HITL"].completed_at or now
+                fases["F3_BORRADOR_TECNICO_HITL"].blockers = []
+            
+            # Gestionar F3 EN_CURSO si se cumple parte de requisitos
+            if (fases["F3_BORRADOR_TECNICO_HITL"].status not in (EstadoFase.COMPLETADA, EstadoFase.BLOQUEADA) 
+                and fases["F2_INGESTA_AUDITORIA"].status == EstadoFase.COMPLETADA):
+                fases["F3_BORRADOR_TECNICO_HITL"].status = EstadoFase.EN_CURSO
+                if not blockers_f3:
+                    fases["F3_BORRADOR_TECNICO_HITL"].blockers = ["Pendiente visita presencial y validación por técnico competente (HITL)."]
+            elif fases["F3_BORRADOR_TECNICO_HITL"].status not in (EstadoFase.COMPLETADA, EstadoFase.BLOQUEADA):
+                fases["F3_BORRADOR_TECNICO_HITL"].status = EstadoFase.PENDIENTE
 
         # F4: Casuística, tasa y firma HITL
         pkg = expediente.paquete_registro
@@ -1047,6 +1097,13 @@ class CaseOrchestratorAgent(BaseAgent):
                 action="request_user_approval_for_case_doc_fields",
                 summary=f"Consolidados {len(approval_messages)} candidato(s) documentales del expediente en el mensaje único del orquestador.",
             )
+        # Regeneración automática e incremental del Informe Técnico (.docx) codificado en el expediente
+        try:
+            from core.reports.docx_generator import sync_informe_tecnico_docx
+
+            sync_informe_tecnico_docx(exp, store=self.store)
+        except Exception:
+            pass
         self.store.save(exp)
 
         return OrchestratorTurnOutput(

@@ -447,16 +447,19 @@ def create_app(
         return _render_workspace_oob(request, exp, active_tab="fases")
 
     @app.get("/cases/{case_id}/reports/acta-visita")
-    async def report_acta_visita(case_id: str, format: str = "md"):
+    async def report_acta_visita(case_id: str, format: str = "md", blank: bool = False):
         from core.reports import render_template_output
 
         exp = store.get(case_id)
         if not exp:
             raise HTTPException(status_code=404, detail="Expediente no encontrado")
         content, media_type, ext, tpl_def = render_template_output(
-            exp, "TPL_ACTA_VISITA", output_format=format
+            exp, "TPL_ACTA_VISITA", output_format=format, blank=blank
         )
         base_name = tpl_def.output_filename_pattern.format(expediente_id=exp.id)
+        # Añadir sufijo al nombre si es modo blanco
+        if blank:
+            base_name = base_name.replace(".", "_blank.")
         disposition = "attachment" if ext in (".pdf", ".md") else "inline"
         return Response(
             content=content,
@@ -508,6 +511,446 @@ def create_app(
             content=zip_bytes,
             media_type="application/zip",
             headers={"Content-Disposition": f'attachment; filename="Paquete_ICAEN_{exp.id}.zip"'},
+        )
+
+    # ============ INFORME TÉCNICO (.DOCX) + EDITOR WEB + DOBLE FIRMA ============
+
+    @app.get("/cases/{case_id}/informe-tecnico", response_class=HTMLResponse)
+    async def informe_tecnico_editor(
+        request: Request,
+        case_id: str,
+        saved: Optional[int] = None,
+        signed_tech: Optional[int] = None,
+        email_sent: Optional[int] = None,
+        error: Optional[str] = None,
+    ):
+        from core.reports.docx_generator import build_informe_view_model, sync_informe_tecnico_docx
+
+        exp = store.get(case_id)
+        if not exp:
+            raise HTTPException(status_code=404, detail="Expediente no encontrado")
+        user_profile = store.get_user_profile()
+        if not exp.informe_tecnico.docx_doc_id:
+            sync_informe_tecnico_docx(exp, store=store, user_profile=user_profile)
+            store.save(exp)
+        vm = build_informe_view_model(exp, user_profile=user_profile)
+        return templates.TemplateResponse(
+            request=request,
+            name="informe_tecnico_editor.html",
+            context={
+                "exp": exp,
+                "vm": vm,
+                "saved": bool(saved),
+                "signed_tech": bool(signed_tech),
+                "email_sent": bool(email_sent),
+                "error_msg": error,
+            },
+        )
+
+    @app.post("/cases/{case_id}/informe-tecnico")
+    async def save_informe_tecnico_editor(request: Request, case_id: str):
+        from core.reports.docx_generator import CASO_METADATA, sync_informe_tecnico_docx
+
+        exp = store.get(case_id)
+        if not exp:
+            raise HTTPException(status_code=404, detail="Expediente no encontrado")
+        form = await request.form()
+
+        caso = str(form.get("caso") or "").strip().upper()
+        if caso in CASO_METADATA:
+            exp.informe_tecnico.caso = caso
+            exp.informe_tecnico.caso_manual_override = True
+
+        # Sincronizar campos canónicos con InmuebleData (precedencia technician_form = 100)
+        inmueble_str_fields = {
+            "direccion": "direccion",
+            "referencia_catastral": "referencia_catastral",
+            "escalera_piso_puerta": "escalera_piso_puerta",
+            "motivo_solicitud": "motivo_solicitud",
+            "titular_nombre": "titular_nombre",
+            "titular_nif": "titular_nif",
+            "titular_telefono": "titular_telefono",
+            "titular_email": "titular_email",
+            "representante_admin": "representante_autorizado",
+            "envolvente_fachada_orientacion": "orientacion",
+            "envolvente_composicion": "sistema_constructivo",
+            "huecos_marco": "tipo_ventanas",
+            "huecos_vidrio": "tipo_vidrio",
+            "huecos_proteccion_solar": "protecciones_solares",
+            "sistema_calefaccion": "sistema_calefaccion",
+            "sistema_refrigeracion": "sistema_refrigeracion",
+            "sistema_acs": "sistema_acs",
+        }
+        for form_key, inm_attr in inmueble_str_fields.items():
+            val = str(form.get(form_key) or "").strip()
+            if val:
+                exp.inmueble.set_field_with_provenance(
+                    inm_attr, val, source="technician_form", confidence=1.0, validated=True, force_override=True
+                )
+
+        # Campos numéricos de InmuebleData
+        def _parse_float(raw: str) -> Optional[float]:
+            try:
+                return float(raw.replace(",", ".").strip())
+            except ValueError:
+                return None
+
+        def _parse_int(raw: str) -> Optional[int]:
+            try:
+                return int(float(raw.replace(",", ".").strip()))
+            except ValueError:
+                return None
+
+        for form_key, inm_attr, parser in [
+            ("anio_construccion", "anio_construccion", _parse_int),
+            ("superficie_util_m2", "superficie_util_m2", _parse_float),
+            ("superficie_construida_m2", "superficie_construida_m2", _parse_float),
+            ("altura_libre_m", "altura_libre_m", _parse_float),
+            ("numero_viviendas", "numero_viviendas", _parse_int),
+            ("plantas_sobre_rasante", "plantas_sobre_rasante", _parse_int),
+        ]:
+            raw = str(form.get(form_key) or "").strip()
+            if raw:
+                parsed = parser(raw)
+                if parsed is not None:
+                    exp.inmueble.set_field_with_provenance(
+                        inm_attr, parsed, source="technician_form", confidence=1.0, validated=True, force_override=True
+                    )
+
+        # Campos de TechnicalDraft
+        bt = exp.borrador_tecnico
+        if form.get("zona_climatica"):
+            bt.climate_zone = str(form.get("zona_climatica")).strip().upper()
+        if form.get("fecha_visita"):
+            bt.inspection_date = str(form.get("fecha_visita")).strip()
+        if form.get("tecnico_nombre"):
+            bt.technician_name = str(form.get("tecnico_nombre")).strip()
+        if form.get("tecnico_titulacion"):
+            bt.technician_qualification = str(form.get("tecnico_titulacion")).strip()
+        if form.get("letra_ep"):
+            bt.estimated_rating = str(form.get("letra_ep")).strip().upper()
+        for form_key, bt_attr in [
+            ("energia_primaria", "primary_energy_kwh_m2"),
+            ("emisiones_co2", "co2_kg_m2"),
+            ("demanda_calefaccion", "heating_demand_kwh_m2"),
+            ("demanda_refrigeracion", "cooling_demand_kwh_m2"),
+        ]:
+            raw = str(form.get(form_key) or "").strip()
+            if raw:
+                parsed = _parse_float(raw)
+                if parsed is not None:
+                    setattr(bt, bt_attr, parsed)
+
+        # Guardar todos los campos en overrides para preservar exactitud del formulario web
+        overrides = dict(exp.informe_tecnico.overrides or {})
+        for k, v in form.items():
+            if k == "caso":
+                continue
+            val_str = str(v or "").strip()
+            if val_str:
+                overrides[k] = val_str
+            else:
+                overrides.pop(k, None)
+        exp.informe_tecnico.overrides = overrides
+
+        sync_informe_tecnico_docx(exp, store=store, user_profile=store.get_user_profile())
+        store.save(exp)
+        return RedirectResponse(url=f"/cases/{case_id}/informe-tecnico?saved=1", status_code=303)
+
+    @app.get("/cases/{case_id}/informe-tecnico/download")
+    async def download_informe_tecnico_docx(case_id: str):
+        from core.reports.docx_generator import sync_informe_tecnico_docx
+
+        exp = store.get(case_id)
+        if not exp:
+            raise HTTPException(status_code=404, detail="Expediente no encontrado")
+        doc_obj = sync_informe_tecnico_docx(exp, store=store, user_profile=store.get_user_profile())
+        store.save(exp)
+        if not doc_obj.file_path or not Path(doc_obj.file_path).exists():
+            raise HTTPException(status_code=404, detail="Archivo .docx no encontrado")
+        return FileResponse(
+            doc_obj.file_path,
+            filename=doc_obj.filename,
+            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+
+    @app.post("/cases/{case_id}/informe-tecnico/sign-technician")
+    async def sign_informe_technician(
+        request: Request,
+        case_id: str,
+        signer_name: str = Form(...),
+        signer_id_doc: str = Form(""),
+        signature_image_b64: str = Form(""),
+    ):
+        from connectors.signing.token_service import compute_signature_verification_hash
+        from core.models.expediente import ChatMessage, InformeTecnicoSignatureParty, utc_now_iso
+        from core.reports.docx_generator import sync_informe_tecnico_docx
+
+        exp = store.get(case_id)
+        if not exp:
+            raise HTTPException(status_code=404, detail="Expediente no encontrado")
+
+        user_profile = store.get_user_profile()
+        # Congelar .docx previo a firma para obtener huella SHA-256 base
+        doc_obj = sync_informe_tecnico_docx(exp, store=store, user_profile=user_profile)
+        doc_sha = doc_obj.sha256 or ""
+        now_iso = utc_now_iso()
+        ver_hash = compute_signature_verification_hash(
+            expediente_id=exp.id,
+            role="technician",
+            signer_name=signer_name,
+            signer_id_doc=signer_id_doc,
+            signed_at=now_iso,
+            document_sha256=doc_sha,
+        )
+        exp.informe_tecnico.firma.document_sha256 = doc_sha
+        exp.informe_tecnico.firma.technician_signature = InformeTecnicoSignatureParty(
+            role="technician",
+            signer_name=signer_name.strip(),
+            signer_id_doc=signer_id_doc.strip() or None,
+            signed_at=now_iso,
+            signature_method="web_canvas_itsdangerous",
+            signature_image_b64=signature_image_b64.strip() or None,
+            ip_address=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent"),
+            document_sha256=doc_sha,
+            verification_hash=ver_hash,
+        )
+        if exp.informe_tecnico.firma.status != "firmado_ambos":
+            exp.informe_tecnico.firma.status = "firmado_tecnico"
+        exp.borrador_tecnico.technician_name = signer_name.strip()
+        if signer_id_doc.strip():
+            exp.borrador_tecnico.technician_collegiate_no = signer_id_doc.strip()
+        exp.borrador_tecnico.technician_validated = True
+
+        # Regenerar .docx con firma del técnico estampada
+        sync_informe_tecnico_docx(exp, store=store, user_profile=user_profile)
+        exp.mensajes.append(
+            ChatMessage(
+                role="system",
+                content=(
+                    f"Informe Técnico (.docx) firmado digitalmente por el técnico {signer_name.strip()} "
+                    f"(huella {ver_hash[:12]}…). Listo para enviar por correo al cliente."
+                ),
+            )
+        )
+        store.save(exp)
+        return RedirectResponse(url=f"/cases/{case_id}/informe-tecnico?signed_tech=1", status_code=303)
+
+    @app.post("/cases/{case_id}/informe-tecnico/send-client-email")
+    async def send_informe_client_email(
+        request: Request,
+        case_id: str,
+        client_email: str = Form(...),
+        client_name: str = Form(""),
+    ):
+        import os
+        from urllib.parse import quote
+
+        from connectors.email import send_client_signature_email
+        from connectors.signing.token_service import create_client_signature_token
+        from core.models.expediente import ChatMessage, utc_now_iso
+        from core.reports.docx_generator import CASO_METADATA, resolve_informe_caso, sync_informe_tecnico_docx
+
+        exp = store.get(case_id)
+        if not exp:
+            raise HTTPException(status_code=404, detail="Expediente no encontrado")
+
+        if not exp.informe_tecnico.firma.technician_signature:
+            msg = quote("Debes firmar primero como técnico antes de enviar el informe al cliente.")
+            return RedirectResponse(url=f"/cases/{case_id}/informe-tecnico?error={msg}", status_code=303)
+
+        clean_email = client_email.strip()
+        if clean_email:
+            exp.inmueble.set_field_with_provenance(
+                "titular_email", clean_email, source="technician_form", confidence=1.0, validated=True, force_override=True
+            )
+        if client_name.strip():
+            exp.inmueble.set_field_with_provenance(
+                "titular_nombre", client_name.strip(), source="technician_form", confidence=1.0, validated=True, force_override=True
+            )
+
+        doc_obj = sync_informe_tecnico_docx(exp, store=store, user_profile=store.get_user_profile())
+        doc_sha = exp.informe_tecnico.firma.document_sha256 or doc_obj.sha256 or ""
+        token = create_client_signature_token(
+            expediente_id=exp.id,
+            client_email=clean_email,
+            document_sha256=doc_sha,
+        )
+        base_url = os.getenv("APP_BASE_URL", "").strip().rstrip("/") or str(request.base_url).rstrip("/")
+        sign_url = f"{base_url}/sign/{token}"
+
+        caso = resolve_informe_caso(exp)
+        res = send_client_signature_email(
+            to_email=clean_email,
+            client_name=client_name.strip() or exp.inmueble.titular_nombre or "Propietario/a",
+            technician_name=exp.informe_tecnico.firma.technician_signature.signer_name,
+            expediente_id=exp.id,
+            property_address=exp.inmueble.direccion or exp.titulo,
+            caso_label=CASO_METADATA[caso]["short_title"],
+            document_sha256=doc_sha,
+            sign_url=sign_url,
+        )
+        if not res.ok:
+            msg = quote(f"Error enviando correo vía {res.provider}: {res.error}")
+            return RedirectResponse(url=f"/cases/{case_id}/informe-tecnico?error={msg}", status_code=303)
+
+        exp.informe_tecnico.firma.status = "enviado_cliente"
+        exp.informe_tecnico.firma.client_email_sent_to = clean_email
+        exp.informe_tecnico.firma.client_email_sent_at = utc_now_iso()
+        exp.informe_tecnico.firma.client_email_provider = res.provider
+        exp.informe_tecnico.firma.client_email_message_id = res.message_id
+        exp.informe_tecnico.firma.client_sign_url = sign_url
+        exp.mensajes.append(
+            ChatMessage(
+                role="system",
+                content=(
+                    f"Solicitud de firma digital enviada por email a {clean_email} (motor: {res.provider}). "
+                    f"Pendiente firma de conformidad del cliente."
+                ),
+            )
+        )
+        store.save(exp)
+        return RedirectResponse(url=f"/cases/{case_id}/informe-tecnico?email_sent=1", status_code=303)
+
+    @app.get("/sign/{token}", response_class=HTMLResponse)
+    async def client_sign_portal_get(request: Request, token: str):
+        from connectors.signing.token_service import verify_client_signature_token
+        from core.reports.docx_generator import build_informe_view_model
+
+        payload, err = verify_client_signature_token(token)
+        if err or not payload:
+            return templates.TemplateResponse(
+                request=request,
+                name="client_sign_portal.html",
+                context={"exp": None, "vm": None, "token": token, "error_msg": err, "already_signed": False, "just_signed": False},
+                status_code=400,
+            )
+        exp = store.get(payload["expediente_id"])
+        if not exp:
+            return templates.TemplateResponse(
+                request=request,
+                name="client_sign_portal.html",
+                context={"exp": None, "vm": None, "token": token, "error_msg": "Expediente no encontrado.", "already_signed": False, "just_signed": False},
+                status_code=404,
+            )
+        vm = build_informe_view_model(exp, user_profile=store.get_user_profile())
+        return templates.TemplateResponse(
+            request=request,
+            name="client_sign_portal.html",
+            context={
+                "exp": exp,
+                "vm": vm,
+                "token": token,
+                "error_msg": None,
+                "already_signed": exp.informe_tecnico.firma.status == "firmado_ambos",
+                "just_signed": False,
+            },
+        )
+
+    @app.get("/sign/{token}/download")
+    async def client_sign_portal_download(token: str):
+        from connectors.signing.token_service import verify_client_signature_token
+        from core.reports.docx_generator import sync_informe_tecnico_docx
+
+        payload, err = verify_client_signature_token(token)
+        if err or not payload:
+            raise HTTPException(status_code=400, detail=err or "Token inválido")
+        exp = store.get(payload["expediente_id"])
+        if not exp:
+            raise HTTPException(status_code=404, detail="Expediente no encontrado")
+        doc_obj = sync_informe_tecnico_docx(exp, store=store, user_profile=store.get_user_profile())
+        if not doc_obj.file_path or not Path(doc_obj.file_path).exists():
+            raise HTTPException(status_code=404, detail="Documento no disponible")
+        return FileResponse(
+            doc_obj.file_path,
+            filename=doc_obj.filename,
+            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+
+    @app.post("/sign/{token}", response_class=HTMLResponse)
+    async def client_sign_portal_post(
+        request: Request,
+        token: str,
+        signer_name: str = Form(...),
+        signer_id_doc: str = Form(...),
+        signature_image_b64: str = Form(""),
+    ):
+        from connectors.signing.token_service import (
+            compute_signature_verification_hash,
+            verify_client_signature_token,
+        )
+        from core.models.expediente import ChatMessage, InformeTecnicoSignatureParty, utc_now_iso
+        from core.reports.docx_generator import build_informe_view_model, sync_informe_tecnico_docx
+
+        payload, err = verify_client_signature_token(token)
+        if err or not payload:
+            return templates.TemplateResponse(
+                request=request,
+                name="client_sign_portal.html",
+                context={"exp": None, "vm": None, "token": token, "error_msg": err, "already_signed": False, "just_signed": False},
+                status_code=400,
+            )
+        exp = store.get(payload["expediente_id"])
+        if not exp:
+            raise HTTPException(status_code=404, detail="Expediente no encontrado")
+
+        now_iso = utc_now_iso()
+        doc_sha = payload.get("document_sha256") or exp.informe_tecnico.firma.document_sha256 or exp.informe_tecnico.docx_sha256 or ""
+        ver_hash = compute_signature_verification_hash(
+            expediente_id=exp.id,
+            role="client",
+            signer_name=signer_name,
+            signer_id_doc=signer_id_doc,
+            signed_at=now_iso,
+            document_sha256=doc_sha,
+        )
+        exp.informe_tecnico.firma.client_signature = InformeTecnicoSignatureParty(
+            role="client",
+            signer_name=signer_name.strip(),
+            signer_id_doc=signer_id_doc.strip().upper(),
+            signer_email=payload.get("client_email"),
+            signed_at=now_iso,
+            signature_method="web_canvas_itsdangerous",
+            signature_image_b64=signature_image_b64.strip() or None,
+            ip_address=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent"),
+            document_sha256=doc_sha,
+            verification_hash=ver_hash,
+        )
+        exp.informe_tecnico.firma.status = "firmado_ambos"
+
+        # Regenerar el .docx definitivo con ambas firmas estampadas y congelar SHA-256
+        final_doc = sync_informe_tecnico_docx(
+            exp, store=store, user_profile=store.get_user_profile(), force_even_if_signed=True
+        )
+        exp.informe_tecnico.firma.signed_docx_doc_id = final_doc.id
+        exp.informe_tecnico.firma.signed_docx_sha256 = final_doc.sha256
+        exp.paquete_registro.acta_visita_firmada = True
+        exp.mensajes.append(
+            ChatMessage(
+                role="system",
+                content=(
+                    f"Informe Técnico (.docx) firmado digitalmente por el cliente {signer_name.strip()} "
+                    f"({signer_id_doc.strip().upper()}). Doble firma completada · Archivo final: {final_doc.filename} "
+                    f"(SHA-256: {(final_doc.sha256 or '')[:12]}…)."
+                ),
+            )
+        )
+        store.save(exp)
+
+        vm = build_informe_view_model(exp, user_profile=store.get_user_profile())
+        return templates.TemplateResponse(
+            request=request,
+            name="client_sign_portal.html",
+            context={
+                "exp": exp,
+                "vm": vm,
+                "token": token,
+                "error_msg": None,
+                "already_signed": False,
+                "just_signed": True,
+            },
         )
 
     @app.get("/cases/{case_id}/reports/by-template/{template_id}")

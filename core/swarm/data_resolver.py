@@ -47,6 +47,14 @@ PRIORITY_ORDER: list[str] = [
     "anio_construccion",
     "altura_libre_m",
     "titular_nif",
+    # Campos de visita (Fase 3: recogida remota) — se activan solo cuando estado == PENDIENTE_REVISION_TECNICA
+    "sistema_constructivo",
+    "tipo_ventanas",
+    "tipo_vidrio",
+    "protecciones_solares",
+    "sistema_acs",
+    "sistema_calefaccion",
+    "orientacion",
 ]
 
 FIELD_SPECS: dict[str, dict[str, str]] = {
@@ -113,8 +121,57 @@ FIELD_SPECS: dict[str, dict[str, str]] = {
         "reason": "Necesario para los formularios de autoliquidación de tasas y declaración de representación.",
         "doc_hint": "",
     },
+    # ===== CAMPOS DE VISITA (Art. 6.5.2 RD 390/2021 + ICAEN Criterios Art. 4) =====
+    "sistema_constructivo": {
+        "label": "Sistema constructivo de la envolvente",
+        "question": "¿Cuál es el sistema constructivo principal de la fachada/envolvente? (por ejemplo: ladrillo cerámico, hormigón, panel sándwich, madera)",
+        "agent": "TechnicalCalcAgent",
+        "reason": "Dato obligatorio para el CEE conforme Art. 6.5.2 RD 390/2021: necesario para evaluar transmitancia térmica de la envolvente.",
+        "doc_hint": "Búscalo en el proyecto constructivo, escritura o fotografías de fachada.",
+    },
+    "tipo_ventanas": {
+        "label": "Tipo de ventanas (material y rotura térmica)",
+        "question": "¿Qué tipo de ventanas tiene? (por ejemplo: aluminio con rotura térmica, aluminio sin RPT, PVC, madera)",
+        "agent": "TechnicalCalcAgent",
+        "reason": "Dato obligatorio para el CEE: determina la transmitancia térmica de la envolvente (Art. 6.5.2 RD 390/2021).",
+        "doc_hint": "Aparece en el proyecto técnico o puedes fotografiar una ventana.",
+    },
+    "tipo_vidrio": {
+        "label": "Tipo de vidrio (simple, doble, triple, bajo emisivo)",
+        "question": "¿Qué tipo de vidrio tienen las ventanas? (simple, doble, triple, doble bajo emisivo, etc.)",
+        "agent": "TechnicalCalcAgent",
+        "reason": "Parámetro clave de la transmitancia térmica de huecos para el cálculo CEE (Art. 6.5.2 RD 390/2021).",
+        "doc_hint": "Suele indicarse en las carpinterías o proyecto de reforma.",
+    },
+    "protecciones_solares": {
+        "label": "Protecciones solares (persianas, cortinas, lamas, etc.)",
+        "question": "¿Qué sistemas de protección solar tiene? (persianas, cortinas, lamas, toldos, etc.)",
+        "agent": "TechnicalCalcAgent",
+        "reason": "Dato obligatorio para evaluar ganancia solar en el CEE conforme ICAEN Criterios Art. 4.",
+        "doc_hint": "Fotogafía de fachada o detalles de proyecto.",
+    },
+    "sistema_acs": {
+        "label": "Sistema de Agua Caliente Sanitaria (ACS)",
+        "question": "¿Qué sistema de ACS tiene? (caldera, bomba de calor, calentador instantáneo, solar, acumulador eléctrico, etc.)",
+        "agent": "TechnicalCalcAgent",
+        "reason": "Dato obligatorio para el CEE: determina demanda de energía para ACS (Art. 6.5.2 RD 390/2021).",
+        "doc_hint": "Búscalo en el proyecto o fotografía de la placa/caldera.",
+    },
+    "sistema_calefaccion": {
+        "label": "Sistema de calefacción",
+        "question": "¿Qué sistema de calefacción tiene? (caldera de gas, radiadores, suelo radiante, bomba de calor, etc.)",
+        "agent": "TechnicalCalcAgent",
+        "reason": "Dato obligatorio para el CEE: determina demanda de energía para calefacción (Art. 6.5.2 RD 390/2021).",
+        "doc_hint": "Aparece en documentación técnica o fotografía de equipo.",
+    },
+    "orientacion": {
+        "label": "Orientación principal del inmueble",
+        "question": "¿Cuál es la orientación principal de la fachada? (Norte, Sur, Este, Oeste, o combinadas: NE, SE, etc.)",
+        "agent": "TechnicalCalcAgent",
+        "reason": "Parámetro de cálculo CEE para ganancias solares y demanda energética conforme Art. 6.5.2 RD 390/2021.",
+        "doc_hint": "Revisa la brújula en el proyecto o plano de situación.",
+    },
 }
-
 BARE_NUMBER_RE = re.compile(
     r"^\s*(?:unos?|aprox\.?|aproximadamente|son|tiene|es|de)?\s*(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:m2|m²|metros(?:\s*cuadrados)?|m)?\s*[.!]?\s*$",
     re.IGNORECASE,
