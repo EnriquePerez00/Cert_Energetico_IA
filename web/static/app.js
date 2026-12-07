@@ -273,6 +273,79 @@
     }
   }
 
+  /**
+   * Inyecta optimistically la burbuja del usuario en el chat.
+   * Se llama al hacer submit del formulario antes de que HTMX lo procese.
+   * El servidor devolverá el panel con la burbuja real, así que no habrá duplicados.
+   */
+  function injectOptimisticUserMessage() {
+    const textarea = document.getElementById("chat-message-input");
+    const fileInput = document.getElementById("chat-file-input");
+    const messages = document.getElementById("chat-messages");
+
+    if (!textarea || !messages) return;
+
+    const message = textarea.value.trim();
+    const files = Array.from(fileInput?.files || []);
+
+    if (!message && files.length === 0) {
+      // No hay nada que enviar, no inyectar
+      return;
+    }
+
+    // Crear burbuja del usuario (justificada a la derecha, estilo oscuro)
+    const userBubble = document.createElement("div");
+    userBubble.className = "flex justify-end";
+
+    const bubbleContent = document.createElement("div");
+    bubbleContent.className =
+      "max-w-2xl rounded-2xl px-4 py-3 text-sm shadow-sm border bg-slate-900 text-white border-slate-900";
+
+    // Contenido del mensaje (con saltos de línea preservados)
+    const messageDiv = document.createElement("div");
+    messageDiv.className = "whitespace-pre-line leading-relaxed text-[13px]";
+    messageDiv.textContent = message || "(Adjunto documentación)";
+    bubbleContent.appendChild(messageDiv);
+
+    // Si hay archivos adjuntos, mostrar los nombres
+    if (files.length > 0) {
+      const attachmentsDiv = document.createElement("div");
+      attachmentsDiv.className = "mt-2 flex flex-wrap gap-1.5";
+
+      files.forEach((file) => {
+        const chip = document.createElement("span");
+        chip.className = "text-[11px] px-2 py-0.5 rounded bg-white/15 border border-white/20";
+        chip.textContent = file.name;
+        attachmentsDiv.appendChild(chip);
+      });
+
+      bubbleContent.appendChild(attachmentsDiv);
+    }
+
+    userBubble.appendChild(bubbleContent);
+
+    // Inyectar la burbuja ANTES del #swarm-spinner
+    const spinner = document.getElementById("swarm-spinner");
+    if (spinner) {
+      spinner.parentNode?.insertBefore(userBubble, spinner);
+    } else {
+      messages.appendChild(userBubble);
+    }
+
+    // Limpiar textarea y resetear altura
+    textarea.value = "";
+    autoResizeTextarea(textarea);
+
+    // Limpiar preview de archivos
+    if (fileInput) {
+      fileInput.value = "";
+      renderSelectedFiles(fileInput);
+    }
+
+    // Scroll al final
+    scrollChatToBottom();
+  }
+
   function initChatDelegation() {
     // Auto-resize textarea al escribir
     document.addEventListener("input", (event) => {
@@ -302,17 +375,21 @@
       }
     });
 
-    // Control de estado procesando con HTMX: deshabilitar botón Enviar manteniendo textarea interactivo
+    // Control de estado procesando con HTMX + optimistic UI: inyectar burbuja del usuario inmediatamente
     document.addEventListener("htmx:configRequest", (event) => {
       const elt = event.detail.elt;
       if (elt && (elt.id === "chat-form" || elt.closest("#chat-form"))) {
+        // 1. Inyectar optimistically la burbuja del usuario (vacia textarea, limpia files, scrollea)
+        injectOptimisticUserMessage();
+
+        // 2. Deshabilitar botón Enviar durante procesamiento
         const form = elt.id === "chat-form" ? elt : elt.closest("#chat-form");
         const submitBtn = form.querySelector("#chat-submit-btn, button[type='submit']");
         if (submitBtn) {
           submitBtn.disabled = true;
           submitBtn.setAttribute("aria-disabled", "true");
         }
-        // Scroll para mostrar el indicador de procesamiento (3 puntos) inmediatamente
+        // 3. Scroll para mostrar el indicador de procesamiento (burbuja con puntos animados + barra shimmer)
         scrollChatToBottom();
       }
     });

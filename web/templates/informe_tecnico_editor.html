@@ -1,0 +1,370 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="flex-1 overflow-y-auto bg-slate-50 py-6 px-4 sm:px-6 lg:px-8">
+  <div class="max-w-5xl mx-auto space-y-5">
+    <!-- Cabecera -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 text-xs text-slate-500">
+            <a href="/?case_id={{ exp.id }}" class="text-emerald-700 hover:text-emerald-900 font-medium">&larr; Volver al expediente {{ exp.id }}</a>
+            <span>·</span>
+            <span class="font-mono">{{ exp.informe_tecnico.docx_filename or ('INF_TEC_CASO_' + vm.caso + '_' + exp.id + '.docx') }}</span>
+          </div>
+          <h1 class="text-lg font-bold text-slate-900 mt-1">Informe Técnico de Eficiencia Energética (.docx)</h1>
+          <p class="text-xs text-slate-600 mt-0.5">{{ vm.caso_meta.title }} · RD 390/2021</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          {% set fstatus = vm.firma.status %}
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-full border
+            {% if fstatus == 'firmado_ambos' %}bg-emerald-100 text-emerald-900 border-emerald-300
+            {% elif fstatus in ['firmado_tecnico', 'enviado_cliente'] %}bg-indigo-100 text-indigo-900 border-indigo-300
+            {% else %}bg-amber-100 text-amber-900 border-amber-300{% endif %}">
+            {% if fstatus == 'firmado_ambos' %}✓ Firmado por Técnico y Cliente
+            {% elif fstatus == 'enviado_cliente' %}✉ Enviado al cliente (pendiente firma)
+            {% elif fstatus == 'firmado_tecnico' %}✓ Firmado por Técnico (pendiente envío)
+            {% else %}Borrador editable{% endif %}
+          </span>
+          <a href="/cases/{{ exp.id }}/informe-tecnico/download" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 transition">
+            Descargar .docx
+          </a>
+        </div>
+      </div>
+
+      <!-- Barra de completitud -->
+      <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex-1 min-w-[220px]">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="font-medium text-slate-700">Completitud automática del informe</span>
+            <span class="font-mono text-slate-600">{{ vm.completeness.filled }}/{{ vm.completeness.total }} campos ({{ vm.completeness.pct }}%)</span>
+          </div>
+          <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+            <div class="h-full bg-emerald-600 transition-all" style="width: {{ vm.completeness.pct }}%"></div>
+          </div>
+        </div>
+        {% if exp.informe_tecnico.docx_sha256 %}
+          <div class="text-[11px] font-mono text-slate-500">
+            SHA-256: {{ exp.informe_tecnico.docx_sha256[:16] }}…
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Alertas de estado -->
+    {% if saved %}
+      <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+        <strong>Guardado correctamente.</strong> Los datos se han sincronizado con el expediente y el documento <code>.docx</code> se ha regenerado con nueva huella SHA-256.
+      </div>
+    {% endif %}
+    {% if signed_tech %}
+      <div class="p-3 rounded-lg bg-indigo-50 border border-indigo-200 text-xs text-indigo-900">
+        <strong>Firma del técnico registrada.</strong> Ya puedes enviar el enlace seguro de firma por correo electrónico al cliente.
+      </div>
+    {% endif %}
+    {% if email_sent %}
+      <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
+        <div><strong>Correo de firma enviado</strong> a <span class="font-mono">{{ vm.firma.client_email_sent_to }}</span> (motor: <code>{{ vm.firma.client_email_provider }}</code>).</div>
+        {% if vm.firma.client_sign_url %}
+          <div class="text-[11px] text-emerald-800">Enlace firmado generado: <a href="{{ vm.firma.client_sign_url }}" target="_blank" class="underline font-mono break-all">{{ vm.firma.client_sign_url }}</a></div>
+        {% endif %}
+      </div>
+    {% endif %}
+    {% if error_msg %}
+      <div class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-900">
+        <strong>Aviso:</strong> {{ error_msg }}
+      </div>
+    {% endif %}
+
+    <!-- Formulario editable del Informe Técnico -->
+    <form method="post" action="/cases/{{ exp.id }}/informe-tecnico" class="space-y-5">
+      <!-- Selector de plantilla (Caso A / B / C) -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <label for="caso" class="block text-xs font-semibold text-slate-800">Plantilla aplicable (selección automática por tipología)</label>
+          <p class="text-[11px] text-slate-500">El agente selecciona el caso automáticamente, pero puedes cambiarlo si lo necesitas.</p>
+        </div>
+        <select id="caso" name="caso" class="text-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 focus:ring-2 focus:ring-emerald-500">
+          <option value="A" {% if vm.caso == 'A' %}selected{% endif %}>Caso A · Vivienda Individual (Piso / Apartamento)</option>
+          <option value="B" {% if vm.caso == 'B' %}selected{% endif %}>Caso B · Edificio Completo Plurifamiliar</option>
+          <option value="C" {% if vm.caso == 'C' %}selected{% endif %}>Caso C · Vivienda Unifamiliar (Aislada / Pareada / Adosada)</option>
+        </select>
+      </div>
+
+      {% macro field_input(key, type='text', placeholder='') %}
+        {% set f = vm.fields[key] %}
+        <div>
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <label for="{{ key }}" class="text-xs font-medium text-slate-700">{{ f.label }}</label>
+            {% if f.value %}
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono">{{ f.source }}</span>
+            {% else %}
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">Pendiente</span>
+            {% endif %}
+          </div>
+          <input
+            id="{{ key }}"
+            name="{{ key }}"
+            type="{{ type }}"
+            value="{{ f.value }}"
+            placeholder="{{ placeholder }}"
+            class="w-full text-xs rounded-lg border {% if f.value %}border-slate-300 bg-white{% else %}border-amber-300 bg-amber-50/30{% endif %} px-2.5 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+      {% endmacro %}
+
+      <!-- Sección 1 -->
+      <section class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <h2 class="text-sm font-bold text-emerald-900 border-b border-slate-100 pb-2">1. Datos Identificativos del Inmueble y Visita Técnica</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {{ field_input('direccion', 'text', 'Ej. Carrer Balmes 120') }}
+          {{ field_input('referencia_catastral', 'text', '20 caracteres catastrales') }}
+          {% if vm.caso == 'A' %}
+            {{ field_input('escalera_piso_puerta', 'text', 'Esc. A, 3º 2ª') }}
+          {% elif vm.caso == 'B' %}
+            {{ field_input('denominacion_edificio', 'text', 'Comunidad de Propietarios C/ ...') }}
+          {% else %}
+            {{ field_input('tipologia_unifamiliar', 'text', 'Aislada / Pareada / Adosada') }}
+          {% endif %}
+          {{ field_input('municipio_cp_ccaa', 'text', 'Barcelona / 08008 / ES-CT') }}
+          {{ field_input('anio_construccion', 'text', 'Ej. 1978') }}
+          {{ field_input('superficie_util_m2', 'text', 'm²') }}
+          {{ field_input('superficie_construida_m2', 'text', 'm²') }}
+          {% if vm.caso == 'A' %}
+            {{ field_input('altura_libre_m', 'text', 'Ej. 2.65') }}
+            {{ field_input('motivo_solicitud', 'text', 'Venta / Alquiler / Reforma') }}
+          {% elif vm.caso == 'B' %}
+            {{ field_input('numero_viviendas', 'text', 'N.º viviendas') }}
+            {{ field_input('numero_locales', 'text', 'N.º locales') }}
+            {{ field_input('numero_portales', 'text', 'N.º portales') }}
+            {{ field_input('plantas_sobre_rasante', 'text', 'Sobre rasante') }}
+            {{ field_input('plantas_bajo_rasante', 'text', 'Bajo rasante') }}
+          {% else %}
+            {{ field_input('volumen_bruto_m3', 'text', 'm³') }}
+            {{ field_input('plantas_sobre_rasante', 'text', 'PB / P1 / P2') }}
+            {{ field_input('plantas_bajo_rasante', 'text', 'Sótano / Garaje') }}
+            {{ field_input('compacidad', 'text', 'm³/m²') }}
+          {% endif %}
+          {{ field_input('zona_climatica', 'text', 'Ej. C2') }}
+          {{ field_input('fecha_visita', 'date') }}
+          {{ field_input('tecnico_visita', 'text', 'Nombre técnico en visita') }}
+        </div>
+      </section>
+
+      <!-- Sección 2 -->
+      <section class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <h2 class="text-sm font-bold text-emerald-900 border-b border-slate-100 pb-2">2. Técnico Competente Certificador y Propietario / Solicitante</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {{ field_input('tecnico_nombre', 'text', 'Nombre y apellidos del técnico') }}
+          {{ field_input('titular_nombre', 'text', 'Nombre / Razón Social del propietario') }}
+          {{ field_input('tecnico_titulacion', 'text', 'Arquitecto / Arq. Técnico / Ingeniero') }}
+          {{ field_input('titular_nif', 'text', 'NIF / NIE / CIF') }}
+          {{ field_input('tecnico_colegio_num', 'text', 'Ej. COAC-45821') }}
+          {{ field_input('titular_telefono', 'text', '+34 600 000 000') }}
+          {{ field_input('tecnico_contacto', 'text', 'Teléfono / Email del técnico') }}
+          {{ field_input('titular_email', 'email', 'correo@cliente.com (usado para envío de firma)') }}
+          {% if vm.caso == 'B' %}
+            {{ field_input('representante_admin', 'text', 'Presidente / Administrador de Fincas') }}
+          {% endif %}
+        </div>
+      </section>
+
+      <!-- Secciones 3 y 4 -->
+      <section class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <h2 class="text-sm font-bold text-emerald-900 border-b border-slate-100 pb-2">3 y 4. Envolvente Térmica y Huecos Acristalados</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {{ field_input('envolvente_fachada_orientacion', 'text', 'N / S / E / O') }}
+          {{ field_input('envolvente_u_fachada', 'text', 'W/m²K') }}
+          <div class="md:col-span-2">
+            {{ field_input('envolvente_composicion', 'text', 'Ej. Fábrica ladrillo + cámara sin aislar') }}
+          </div>
+          {{ field_input('huecos_marco', 'text', 'PVC / Aluminio c/RPT / Madera') }}
+          {{ field_input('huecos_vidrio', 'text', 'Simple / Doble 4/12/4 / Bajo emisivo') }}
+          {{ field_input('huecos_proteccion_solar', 'text', 'Persianas enrollables / Toldo') }}
+          {{ field_input('huecos_u', 'text', 'W/m²K') }}
+        </div>
+      </section>
+
+      <!-- Sección 5 -->
+      <section class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <h2 class="text-sm font-bold text-emerald-900 border-b border-slate-100 pb-2">5. Instalaciones Térmicas y Energías Renovables</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {{ field_input('sistema_calefaccion', 'text', 'Caldera condensación / Aerotermia / Bomba calor') }}
+          {{ field_input('sistema_refrigeracion', 'text', 'Split inverter / Inexistente') }}
+          {{ field_input('sistema_acs', 'text', 'Caldera mixta / Termo eléctrico / Aerotermo') }}
+          {{ field_input('energias_renovables', 'text', 'Solar térmica / Fotovoltaica kWp') }}
+          {{ field_input('ventilacion', 'text', 'Natural / VMC con recuperador') }}
+        </div>
+      </section>
+
+      <!-- Sección 6 -->
+      <section class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <h2 class="text-sm font-bold text-emerald-900 border-b border-slate-100 pb-2">6. Resultados del Cálculo Oficial (CE3X / HULC / CYPETHERM)</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {{ field_input('energia_primaria', 'text', 'kWh/m²·año') }}
+          {{ field_input('letra_ep', 'text', 'A - G') }}
+          {{ field_input('emisiones_co2', 'text', 'kg CO₂/m²·año') }}
+          {{ field_input('letra_co2', 'text', 'A - G') }}
+          {{ field_input('demanda_calefaccion', 'text', 'kWh/m²·año') }}
+          {{ field_input('demanda_refrigeracion', 'text', 'kWh/m²·año') }}
+        </div>
+      </section>
+
+      <!-- Sección 9 -->
+      <section class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <h2 class="text-sm font-bold text-emerald-900 border-b border-slate-100 pb-2">9. Trazabilidad Documental y Reportaje Fotográfico</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+          {% for ev_key in ['ev_catastro', 'ev_placa_equipos', 'ev_carpinterias', 'ev_fachadas', 'ev_fichero_calculo'] %}
+            {% set f = vm.fields[ev_key] %}
+            <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50">
+              <label for="{{ ev_key }}" class="block text-xs font-medium text-slate-700 mb-1">{{ f.label }}</label>
+              <select id="{{ ev_key }}" name="{{ ev_key }}" class="w-full text-xs rounded border border-slate-300 bg-white px-2 py-1.5">
+                <option value="" {% if not f.value %}selected{% endif %}>Sin marcar ([ ] Sí / [ ] No)</option>
+                <option value="si" {% if f.value == 'si' %}selected{% endif %}>[X] Sí (Aportado / Constatado)</option>
+                <option value="no" {% if f.value == 'no' %}selected{% endif %}>[X] No</option>
+              </select>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <div class="flex items-center justify-end gap-3">
+        <button type="submit" class="px-5 py-2.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 shadow-sm transition">
+          Guardar cambios y regenerar .docx
+        </button>
+      </div>
+    </form>
+
+    <!-- Sección 10: Doble Firma Digital (Técnico + Envío por Email Resend al Cliente) -->
+    <section class="bg-white rounded-xl border-2 border-slate-200 p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+        <h2 class="text-sm font-bold text-slate-900">10. Declaración Responsable y Doble Firma Digital (Técnico + Cliente)</h2>
+        <span class="text-[11px] font-mono text-slate-500">Enlace firmado itsdangerous · Motor email: Resend / SMTP</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Columna 1: Firma del Técnico -->
+        <div class="p-4 rounded-lg border {% if vm.firma.technician_signature %}border-emerald-300 bg-emerald-50/40{% else %}border-slate-200 bg-slate-50/50{% endif %} space-y-3">
+          <div class="text-xs font-bold text-slate-800">Paso 1 · Firma del Técnico Certificador (Usuario)</div>
+          {% if vm.firma.technician_signature %}
+            {% set ts = vm.firma.technician_signature %}
+            <div class="text-xs text-emerald-900 space-y-1">
+              <div><strong>✓ Firmado por:</strong> {{ ts.signer_name }}</div>
+              <div><strong>Colegiado / ID:</strong> {{ ts.signer_id_doc or '—' }}</div>
+              <div><strong>Fecha UTC:</strong> <span class="font-mono">{{ ts.signed_at }}</span></div>
+              <div><strong>Huella:</strong> <span class="font-mono">{{ (ts.verification_hash or '')[:18] }}…</span></div>
+            </div>
+          {% endif %}
+
+          {% if vm.firma.status != 'firmado_ambos' %}
+            <form method="post" action="/cases/{{ exp.id }}/informe-tecnico/sign-technician" onsubmit="return captureTechSignature()" class="space-y-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input type="text" name="signer_name" value="{{ vm.fields['tecnico_nombre'].value }}" required placeholder="Nombre del técnico" class="text-xs rounded border border-slate-300 bg-white px-2.5 py-1.5" />
+                <input type="text" name="signer_id_doc" value="{{ vm.fields['tecnico_colegio_num'].value }}" placeholder="N.º Colegiado / NIF" class="text-xs rounded border border-slate-300 bg-white px-2.5 py-1.5" />
+              </div>
+              <div>
+                <div class="flex items-center justify-between text-[11px] text-slate-600 mb-1">
+                  <span>Firma manuscrita digital (opcional):</span>
+                  <button type="button" onclick="clearTechCanvas()" class="text-rose-600 hover:underline">Limpiar</button>
+                </div>
+                <canvas id="tech-sig-canvas" width="420" height="110" class="w-full h-24 bg-white border border-slate-300 rounded cursor-crosshair touch-none"></canvas>
+                <input type="hidden" id="tech-sig-b64" name="signature_image_b64" value="" />
+              </div>
+              <button type="submit" class="w-full py-2 px-3 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">
+                {% if vm.firma.technician_signature %}Volver a firmar como Técnico{% else %}Firmar Informe como Técnico{% endif %}
+              </button>
+            </form>
+          {% endif %}
+        </div>
+
+        <!-- Columna 2: Envío por Email y Firma del Cliente -->
+        <div class="p-4 rounded-lg border {% if vm.firma.client_signature %}border-emerald-300 bg-emerald-50/40{% else %}border-slate-200 bg-slate-50/50{% endif %} space-y-3">
+          <div class="text-xs font-bold text-slate-800">Paso 2 · Envío por Email y Firma del Cliente / Propietario</div>
+          {% if vm.firma.client_signature %}
+            {% set cs = vm.firma.client_signature %}
+            <div class="text-xs text-emerald-900 space-y-1">
+              <div><strong>✓ Firmado por:</strong> {{ cs.signer_name }}</div>
+              <div><strong>NIF / CIF:</strong> {{ cs.signer_id_doc or '—' }}</div>
+              <div><strong>Email:</strong> {{ cs.signer_email or '—' }}</div>
+              <div><strong>Fecha UTC:</strong> <span class="font-mono">{{ cs.signed_at }}</span></div>
+              <div><strong>Huella:</strong> <span class="font-mono">{{ (cs.verification_hash or '')[:18] }}…</span></div>
+            </div>
+            <a href="/cases/{{ exp.id }}/informe-tecnico/download" class="block text-center py-2 px-3 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800">
+              Descargar .docx Final Firmado por Ambos
+            </a>
+          {% else %}
+            {% if not vm.firma.technician_signature %}
+              <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2.5">
+                Primero registra la <strong>firma del técnico</strong> en el Paso 1 para congelar la huella SHA-256 y habilitar el envío por correo al cliente.
+              </p>
+            {% else %}
+              <form method="post" action="/cases/{{ exp.id }}/informe-tecnico/send-client-email" class="space-y-2.5">
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Correo electrónico del cliente / propietario</label>
+                  <input type="email" name="client_email" value="{{ vm.fields['titular_email'].value or vm.firma.client_email_sent_to or '' }}" required placeholder="propietario@ejemplo.com" class="w-full text-xs rounded border border-slate-300 bg-white px-2.5 py-2" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Nombre del cliente / propietario</label>
+                  <input type="text" name="client_name" value="{{ vm.fields['titular_nombre'].value }}" placeholder="Nombre del propietario" class="w-full text-xs rounded border border-slate-300 bg-white px-2.5 py-2" />
+                </div>
+                <button type="submit" class="w-full py-2 px-3 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition">
+                  {% if vm.firma.client_email_sent_to %}Reenviar enlace de firma por Email (Resend){% else %}Enviar enlace de firma por Email al Cliente{% endif %}
+                </button>
+              </form>
+              {% if vm.firma.client_sign_url %}
+                <div class="pt-2 border-t border-slate-200 text-[11px] text-slate-600 space-y-1">
+                  <div>Último envío: <span class="font-mono">{{ vm.firma.client_email_sent_at }}</span> ({{ vm.firma.client_email_provider }})</div>
+                  <div>Enlace directo de firma: <a href="{{ vm.firma.client_sign_url }}" target="_blank" class="text-indigo-700 underline break-all">{{ vm.firma.client_sign_url }}</a></div>
+                </div>
+              {% endif %}
+            {% endif %}
+          {% endif %}
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+  (function() {
+    const canvas = document.getElementById('tech-sig-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    let drawing = false;
+    let hasStroke = false;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const touch = e.touches ? e.touches[0] : e;
+      return {
+        x: (touch.clientX - rect.left) * (canvas.width / rect.width),
+        y: (touch.clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
+    function start(e) { drawing = true; hasStroke = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }
+    function move(e) { if (!drawing) return; e.preventDefault(); const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); }
+    function end() { drawing = false; }
+
+    canvas.addEventListener('mousedown', start);
+    canvas.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', end);
+    canvas.addEventListener('touchstart', start, {passive: false});
+    canvas.addEventListener('touchmove', move, {passive: false});
+    canvas.addEventListener('touchend', end);
+
+    window.clearTechCanvas = function() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      hasStroke = false;
+      document.getElementById('tech-sig-b64').value = '';
+    };
+    window.captureTechSignature = function() {
+      if (hasStroke) {
+        document.getElementById('tech-sig-b64').value = canvas.toDataURL('image/png');
+      }
+      return true;
+    };
+  })();
+</script>
+{% endblock %}

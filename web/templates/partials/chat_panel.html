@@ -38,11 +38,14 @@
       </div>
     {% endfor %}
 
-    <!-- Indicador de procesamiento: 3 puntos animados + "procesando" en texto plano -->
+    <!-- Indicador de procesamiento: burbuja de conversación con puntos animados + barra de progreso -->
     <div id="swarm-spinner" class="htmx-indicator flex justify-start">
-      <div class="flex items-center gap-2 text-slate-500">
-        <span class="typing-dots"><span></span><span></span><span></span></span>
-        <span class="text-xs italic">procesando</span>
+      <div class="processing-bubble">
+        <div class="flex items-center gap-2">
+          <span class="typing-dots"><span></span><span></span><span></span></span>
+          <span class="text-xs italic processing-text">procesando</span>
+        </div>
+        <div class="progress-bar-shimmer"></div>
       </div>
     </div>
   </div>

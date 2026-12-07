@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+from core.reports.docx_generator import (
+    CASO_METADATA,
+    build_informe_view_model,
+    render_informe_tecnico_docx,
+    resolve_informe_caso,
+    sync_informe_tecnico_docx,
+)
 from core.reports.generator import (
     build_icaen_zip_package,
     markdown_to_html_document,
@@ -38,4 +45,9 @@ __all__ = [
     "render_template_output",
     "render_pdf_or_html",
     "build_icaen_zip_package",
+    "CASO_METADATA",
+    "build_informe_view_model",
+    "render_informe_tecnico_docx",
+    "resolve_informe_caso",
+    "sync_informe_tecnico_docx",
 ]

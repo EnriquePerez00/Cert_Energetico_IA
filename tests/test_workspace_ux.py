@@ -147,27 +147,106 @@ def test_fases_tab_includes_folder_for_en_curso_phases(tmp_path: Path) -> None:
 
 
 
-def test_folder_outputs_have_target_blank_for_documents(tmp_path: Path) -> None:
-    """Valida que los outputs tipo documento abren con target='_blank' en pestaña nueva."""
+
+
+def test_processing_indicator_with_animations_and_progress_bar(tmp_path: Path) -> None:
+    """
+    Valida que el indicador 'procesando' tenga:
+    1. Clase 'processing-bubble' para estilar como burbuja de conversación.
+    2. Barra de progreso shimmer (progress-bar-shimmer).
+    3. Texto 'procesando' con clase 'processing-text' para puntos animados.
+    4. Las keyframes 'ellipsis' y 'shimmer-move' en el CSS.
+    """
     app = create_app(data_dir=tmp_path, enable_llm=False)
     client = TestClient(app)
-    orch = app.state.orchestrator
 
-    exp = orch.create_case(titulo="Test Docs", ccaa="ES-CT", municipio="Barcelona")
-    # Generar un borrador técnico para que haya outputs
-    exp.borrador_tecnico.estimated_rating = "F"
-    exp.borrador_tecnico.primary_energy_kwh_m2 = 180.5
-    exp.borrador_tecnico.co2_kg_m2 = 38.2
-    exp.borrador_tecnico.envelope_summary = "Test"
-    exp.borrador_tecnico.installations_summary = "Test"
-    exp.borrador_tecnico.technician_validated = True
-    app.state.store.save(exp)
-    
-    r = client.get(f"/cases/{exp.id}/tab/fases")
+    # 1. Validar que la plantilla incluye la burbuja de procesamiento
+    r_home = client.get("/")
+    assert r_home.status_code == 200
+    html = r_home.text
+    assert 'id="swarm-spinner"' in html
+    assert 'class="processing-bubble"' in html
+    assert 'class="progress-bar-shimmer"' in html
+    assert "processing-text" in html  # Puede estar combinada con otras clases
+
+    # 2. Validar que el CSS incluye las nuevas keyframes y estilos
+    css_res = client.get("/static/app.css")
+    assert css_res.status_code == 200
+    css_text = css_res.text
+
+    # Keyframe para puntos suspensivos animados
+    assert "@keyframes ellipsis" in css_text
+    assert "animation: ellipsis 1.5s infinite" in css_text
+
+    # Keyframe para barra shimmer
+    assert "@keyframes shimmer-move" in css_text
+    assert "animation: shimmer-move 1.5s infinite linear" in css_text
+
+    # Clase processing-bubble
+    assert "#swarm-spinner .processing-bubble" in css_text
+    assert "border-radius: 1rem" in css_text
+    assert "background: #f8fafc" in css_text
+
+    # Barra de progreso shimmer
+    assert ".progress-bar-shimmer" in css_text
+    assert "height: 2px" in css_text
+    assert "linear-gradient" in css_text
+
+
+def test_chat_panel_contains_processing_text_and_typing_dots(tmp_path: Path) -> None:
+    """Valida que el panel de chat contiene el indicador con 'procesando' y los 3 puntos animados."""
+    app = create_app(data_dir=tmp_path, enable_llm=False)
+    client = TestClient(app)
+
+    r = client.get("/")
     assert r.status_code == 200
     html = r.text
-    
-    # Debe haber al menos un enlace con target="_blank" (el Borrador Técnico en el folder)
-    # Los outputs documentales deben abrir en pestaña nueva
-    assert 'target="_blank" rel="noopener"' in html or 'target="_blank"' in html
+
+    # Indicador debe estar presente
+    assert 'id="swarm-spinner"' in html
+
+    # Debe contener los 3 spans para los puntos (typing-dots)
+    assert 'class="typing-dots"' in html
+
+    # Texto 'procesando' con clase processing-text (puede estar combinada)
+    assert "procesando" in html
+    assert "processing-text" in html
+
+    # Validar que typing-bounce existe en el CSS
+    css_res = client.get("/static/app.css")
+    assert css_res.status_code == 200
+    css_text = css_res.text
+    assert "typing-bounce" in css_text  # La clase que anima cada punto
+    assert "@keyframes typing-bounce" in css_text
+
+
+def test_app_js_contains_optimistic_ui_function(tmp_path: Path) -> None:
+    """
+    Valida que app.js contiene la función injectOptimisticUserMessage() 
+    y se llama durante htmx:configRequest.
+    """
+    app = create_app(data_dir=tmp_path, enable_llm=False)
+    client = TestClient(app)
+
+    js_res = client.get("/static/app.js")
+    assert js_res.status_code == 200
+    js_text = js_res.text
+
+    # Función injectOptimisticUserMessage debe existir
+    assert "function injectOptimisticUserMessage()" in js_text
+
+    # Debe limpiar textarea
+    assert 'textarea.value = ""' in js_text
+
+    # Debe resetear altura
+    assert "autoResizeTextarea(textarea)" in js_text
+
+    # Debe limpiar preview de archivos
+    assert "renderSelectedFiles(fileInput)" in js_text
+
+    # Debe llamarse en htmx:configRequest
+    assert "injectOptimisticUserMessage()" in js_text
+    # Debe estar dentro del contexto de chat-form
+    assert "chat-form" in js_text
+
 

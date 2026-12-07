@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="flex-1 overflow-y-auto bg-slate-50 py-8 px-4 sm:px-6">
+  <div class="max-w-2xl mx-auto space-y-5">
+    <div class="bg-[#1A4D2E] text-white rounded-xl p-6 shadow-sm">
+      <div class="text-xs uppercase tracking-wider text-emerald-200 font-semibold">Firma Digital de Conformidad · RD 390/2021</div>
+      <h1 class="text-xl font-bold mt-1">Informe Técnico de Eficiencia Energética</h1>
+      {% if exp %}
+        <p class="text-xs text-emerald-100 mt-1">Expediente {{ exp.id }} · {{ vm.caso_meta.title }}</p>
+      {% endif %}
+    </div>
+
+    {% if error_msg %}
+      <div class="bg-white rounded-xl border border-rose-200 p-6 text-center space-y-2">
+        <div class="text-sm font-bold text-rose-800">Enlace de firma no válido</div>
+        <p class="text-xs text-slate-600">{{ error_msg }}</p>
+      </div>
+    {% elif already_signed or just_signed %}
+      <div class="bg-white rounded-xl border border-emerald-300 p-6 space-y-4">
+        <div class="flex items-center gap-2 text-emerald-800 font-bold text-base">
+          <span>✓</span>
+          <span>Informe Técnico firmado digitalmente por ambas partes</span>
+        </div>
+        <p class="text-xs text-slate-600">
+          Se han registrado las firmas digitales del técnico certificador y de la propiedad/solicitante, congelando la huella criptográfica del documento.
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          {% if vm.firma.technician_signature %}
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+              <div class="font-semibold text-slate-800">Técnico Certificador</div>
+              <div>{{ vm.firma.technician_signature.signer_name }}</div>
+              <div class="text-[11px] font-mono text-slate-500">{{ vm.firma.technician_signature.signed_at }}</div>
+              <div class="text-[10px] font-mono text-slate-500">Hash: {{ (vm.firma.technician_signature.verification_hash or '')[:16] }}…</div>
+            </div>
+          {% endif %}
+          {% if vm.firma.client_signature %}
+            <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 space-y-1">
+              <div class="font-semibold text-emerald-900">Propiedad / Solicitante</div>
+              <div>{{ vm.firma.client_signature.signer_name }}</div>
+              <div class="text-[11px] font-mono text-emerald-700">{{ vm.firma.client_signature.signed_at }}</div>
+              <div class="text-[10px] font-mono text-emerald-700">Hash: {{ (vm.firma.client_signature.verification_hash or '')[:16] }}…</div>
+            </div>
+          {% endif %}
+        </div>
+        <div class="pt-2">
+          <a href="/sign/{{ token }}/download" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800">
+            Descargar Informe Técnico Firmado (.docx)
+          </a>
+        </div>
+      </div>
+    {% else %}
+      <!-- Resumen del informe a firmar -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-slate-900">Resumen del documento</h2>
+          <a href="/sign/{{ token }}/download" class="text-xs font-semibold text-emerald-700 hover:text-emerald-900 underline">
+            Descargar borrador (.docx) para revisar
+          </a>
+        </div>
+        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <div class="p-2.5 rounded bg-slate-50 border border-slate-100">
+            <dt class="text-[11px] text-slate-500">Dirección del inmueble</dt>
+            <dd class="font-semibold text-slate-900">{{ vm.fields['direccion'].value or '—' }}</dd>
+          </div>
+          <div class="p-2.5 rounded bg-slate-50 border border-slate-100">
+            <dt class="text-[11px] text-slate-500">Referencia Catastral</dt>
+            <dd class="font-mono text-slate-900">{{ vm.fields['referencia_catastral'].value or '—' }}</dd>
+          </div>
+          <div class="p-2.5 rounded bg-slate-50 border border-slate-100">
+            <dt class="text-[11px] text-slate-500">Calificación Energética</dt>
+            <dd class="font-semibold text-slate-900">Letra {{ vm.fields['letra_ep'].value or 'Pendiente' }} {% if vm.fields['energia_primaria'].value %}({{ vm.fields['energia_primaria'].value }} kWh/m²·año){% endif %}</dd>
+          </div>
+          <div class="p-2.5 rounded bg-slate-50 border border-slate-100">
+            <dt class="text-[11px] text-slate-500">Técnico que ha firmado</dt>
+            <dd class="font-semibold text-slate-900">{{ vm.firma.technician_signature.signer_name if vm.firma.technician_signature else '—' }}</dd>
+          </div>
+        </dl>
+        <div class="text-[11px] font-mono text-slate-500">
+          Huella SHA-256 congelada: {{ vm.firma.document_sha256 or exp.informe_tecnico.docx_sha256 }}
+        </div>
+      </div>
+
+      <!-- Formulario de firma del cliente -->
+      <form method="post" action="/sign/{{ token }}" onsubmit="return captureClientSignature()" class="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+        <h2 class="text-sm font-bold text-slate-900">Conformidad de la Propiedad / Solicitante</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Nombre y Apellidos / Razón Social</label>
+            <input type="text" name="signer_name" value="{{ vm.fields['titular_nombre'].value }}" required class="w-full text-xs rounded-lg border border-slate-300 px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">NIF / NIE / CIF</label>
+            <input type="text" name="signer_id_doc" value="{{ vm.fields['titular_nif'].value }}" required class="w-full text-xs rounded-lg border border-slate-300 px-3 py-2" />
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between text-xs text-slate-600 mb-1">
+            <span>Dibuja tu firma digital:</span>
+            <button type="button" onclick="clearClientCanvas()" class="text-rose-600 hover:underline">Limpiar</button>
+          </div>
+          <canvas id="client-sig-canvas" width="560" height="140" class="w-full h-32 bg-white border border-slate-300 rounded-lg cursor-crosshair touch-none"></canvas>
+          <input type="hidden" id="client-sig-b64" name="signature_image_b64" value="" />
+        </div>
+        <label class="flex items-start gap-2 text-xs text-slate-700">
+          <input type="checkbox" name="accept_terms" value="1" required class="mt-0.5 rounded border-slate-300 text-emerald-600" />
+          <span>Declaro haber revisado el Informe Técnico de Eficiencia Energética (Expediente {{ exp.id }}) y presto mi conformidad digital a su recepción y contenido conforme al RD 390/2021.</span>
+        </label>
+        <button type="submit" class="w-full py-2.5 px-4 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 transition">
+          Firmar Digitalmente el Informe
+        </button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+  (function() {
+    const canvas = document.getElementById('client-sig-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    let drawing = false;
+    let hasStroke = false;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const touch = e.touches ? e.touches[0] : e;
+      return {
+        x: (touch.clientX - rect.left) * (canvas.width / rect.width),
+        y: (touch.clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
+    function start(e) { drawing = true; hasStroke = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }
+    function move(e) { if (!drawing) return; e.preventDefault(); const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); }
+    function end() { drawing = false; }
+
+    canvas.addEventListener('mousedown', start);
+    canvas.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', end);
+    canvas.addEventListener('touchstart', start, {passive: false});
+    canvas.addEventListener('touchmove', move, {passive: false});
+    canvas.addEventListener('touchend', end);
+
+    window.clearClientCanvas = function() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      hasStroke = false;
+      document.getElementById('client-sig-b64').value = '';
+    };
+    window.captureClientSignature = function() {
+      if (hasStroke) {
+        document.getElementById('client-sig-b64').value = canvas.toDataURL('image/png');
+      }
+      return true;
+    };
+  })();
+</script>
+{% endblock %}
