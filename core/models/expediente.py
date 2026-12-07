@@ -331,7 +331,20 @@ class EstadoCampo(str, Enum):
 
 
 def source_precedence(source: str) -> int:
-    """Jerarquía determinista de precedencia entre fuentes de datos CEE."""
+    """Jerarquía determinista de precedencia entre fuentes de datos CEE.
+    
+    Precedencia (mayor = más autoridad):
+      100 - Validación manual / técnico (correcciones HITL)
+       90 - Correcciones explícitas del usuario (chat_correction, user_approved, chat_slot_answer)
+       80 - Fuentes oficiales (Catastro, IBI, Escritura, XML CEE, Apis catastrales)
+       75 - Chat genérico del usuario (aportación en conversación)
+       70 - Documentos adjuntos genéricos, Google Maps Geocoding
+       40 - Inferencias deterministas (ej. CCAA del CP)
+       50 - Otros (default)
+    
+    CAMBIO: chat genérico pasó de 60 a 75, superando doc genérico (70).
+    Efecto: datos aportados en chat nunca se pisan silenciosamente por documentos adjuntos.
+    """
     src = (source or "").strip().lower()
     if any(k in src for k in ("hitl", "technician", "tecnico")):
         return 100
@@ -342,10 +355,10 @@ def source_precedence(source: str) -> int:
         for p in ("doc:catastro", "doc:recibo_ibi", "doc:escritura_nota_simple", "doc:xml_cee")
     ):
         return 80
+    if src.startswith("chat"):
+        return 75  # ↑ Subido de 60: chat genérico > doc genérico
     if src.startswith("doc:") or src.startswith("api:google_maps"):
         return 70
-    if src.startswith("chat"):
-        return 60
     if src.startswith("inferred:"):
         return 40
     return 50

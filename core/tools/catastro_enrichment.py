@@ -150,22 +150,37 @@ def _norm_unit_token(val: Optional[str]) -> str:
 
 
 _ESCALERA_EQUIV: list[set[str]] = [
-    {"I", "IZ", "IZQ", "IZDA", "IZQUIERDA", "E", "ESQ", "ESQUERRA", "1", "01", "A"},
-    {"D", "DR", "DER", "DCHA", "DERECHA", "DRETA", "2", "02", "B"},
+    # IZQ / IZQUIERDA: solo equivalencias lingüísticas (castellano/catalán), NO letra de escalera arbitraria
+    {"I", "IZ", "IZQ", "IZDA", "IZQUIERDA", "ESQ", "ESQUERRA"},
+    # DER / DERECHA: solo equivalencias lingüísticas
+    {"D", "DR", "DER", "DCHA", "DERECHA", "DRETA"},
+    # CENTRO / CENTRE
     {"C", "CT", "CEN", "CENTRO", "CENTRE"},
 ]
 
 
 def _staircase_matches(user_esc: Optional[str], catastro_esc: Optional[str]) -> bool:
+    """Compara escalera (letra/número) del usuario con la del Catastro.
+    
+    - Comparación literal por defecto (ej. D == D, E == E).
+    - Solo aplica equivalencia IZQ/DCHA si el usuario aportó explícitamente esos términos.
+    - Devuelve True si no hay escalera del usuario (aplica planta+puerta para desambiguar).
+    """
     if not user_esc or not catastro_esc:
-        return True
+        return True  # Si falta uno, considerar compatible (desambiguar por planta+puerta)
     u = _norm_unit_token(user_esc)
     c = _norm_unit_token(catastro_esc)
+    # 1. Igualdad literal (ej. "D" == "D")
     if u == c:
         return True
-    for group in _ESCALERA_EQUIV:
-        if u in group and c in group:
-            return True
+    # 2. Equivalencia semántica SOLO si el usuario usó términos izq/der/centro explícitos
+    if any(term in u for term in ("IZQ", "IZDA", "IZQUIERDA", "ESQ", "ESQUERRA")):
+        # Usuario dijo "izquierda" — comparar con el grupo izquierdo (incl. I/IZ y E de Esquerra en Catastro CAT)
+        return any(term in c for term in ("IZQ", "IZDA", "IZQUIERDA", "ESQ", "ESQUERRA")) or c in ("I", "IZ", "E", "1", "01", "A")
+    if any(term in u for term in ("DER", "DCHA", "DERECHA", "DRETA")):
+        # Usuario dijo "derecha" — comparar con el grupo derecho (incl. D/DR en Catastro ES/CAT)
+        return any(term in c for term in ("DER", "DCHA", "DERECHA", "DRETA")) or c in ("D", "DR", "2", "02", "B")
+    # 3. No aplica equivalencia para letras arbitrarias (no interpretar E como IZQ ni B como DER)
     return False
 
 
@@ -318,32 +333,90 @@ class CatastroEnrichmentTool:
         municipio = inm.municipio.strip()
         provincia = _PROVINCIA_BY_MUNICIPIO.get(municipio.lower(), municipio.upper())
 
-        # 2. Expandir portales si es un rango (ej. "97-101" -> ["97-101", "97", "99", "101"])
+        # 2. Extraer escalera/planta/puerta antes de consultar Catastro (para fast-path Planta+Puerta)
+        escalera = parsed.get("escalera")
+        planta = parsed.get("planta")
+        puerta = parsed.get("puerta")
+        if inm.escalera_piso_puerta and (not planta or not puerta or not escalera):
+            if not escalera and (
+                m_esc := re.search(r"\b(?:esc\.?|escalera)\s*([A-Za-z0-9]+)\b", inm.escalera_piso_puerta, re.IGNORECASE)
+            ):
+                escalera = m_esc.group(1).strip().upper()
+            m_pp = re.search(r"(\d{1,2})\s*[ºª°]?\s*[-,/ ]*\s*([A-Za-z0-9]{1,3})?", inm.escalera_piso_puerta)
+            if m_pp:
+                planta = planta or _norm_unit_token(m_pp.group(1))
+                puerta = puerta or (_norm_unit_token(m_pp.group(2)) if m_pp.group(2) else None)
+            elif "bajo" in inm.escalera_piso_puerta.lower() or "baix" in inm.escalera_piso_puerta.lower():
+                planta = planta or "BJ"
+
+        # 3. Expandir portales si es un rango (ej. "97-101" -> ["97-101", "97", "99", "101"])
         raw_num = str(parsed["numero"] or "").strip()
         num_candidates = _expand_portal_candidates(raw_num)
 
-        # 3. Intentar Consulta_DNPLOC directa con la sigla/calle actual
+        # 4. Intentar Consulta_DNPLOC directa con fast-path por Planta+Puerta (sin Escalera, para
+        #    evitar falsos negativos ES/CAT como IZQ vs E) antes de descargar todo el edificio.
         via_candidates: list[tuple[str, str]] = [(parsed["sigla"] or "CL", parsed["calle"] or "")]
+        full_building_timeout = max(self.timeout_seconds, 20.0)
+
+        def _is_missing_street_or_portal(err: Optional[str]) -> bool:
+            up = (err or "").upper()
+            return any(
+                token in up
+                for token in ("EL NUMERO NO EXISTE", "LA VIA NO EXISTE", "NO EXISTE LA VIA", "MUNICIPIO NO EXISTE")
+            )
 
         def _try_dnploc(vias: list[tuple[str, str]], nums: list[str]):
             last_res = None
             for sigla_c, calle_c in vias:
                 for cand_num in nums:
-                    attempt = self.api_client.consulta_dnploc(
+                    if planta:
+                        # 4a) Fast-path (~0.25s incluso en macro-fincas de 200+ unidades): Planta + Puerta
+                        attempt = self.api_client.consulta_dnploc(
+                            provincia=provincia,
+                            municipio=municipio,
+                            sigla=sigla_c,
+                            calle=calle_c,
+                            numero=cand_num,
+                            planta=planta,
+                            puerta=puerta or "",
+                        )
+                        last_res = attempt
+                        if attempt.ok:
+                            return attempt, sigla_c, calle_c, cand_num
+                        if _is_missing_street_or_portal(attempt.error_message):
+                            continue
+                        # 4b) Si Puerta pudo tener otro formato en Catastro, probar solo con Planta
+                        if puerta:
+                            attempt_pl = self.api_client.consulta_dnploc(
+                                provincia=provincia,
+                                municipio=municipio,
+                                sigla=sigla_c,
+                                calle=calle_c,
+                                numero=cand_num,
+                                planta=planta,
+                            )
+                            last_res = attempt_pl
+                            if attempt_pl.ok:
+                                return attempt_pl, sigla_c, calle_c, cand_num
+                            if _is_missing_street_or_portal(attempt_pl.error_message):
+                                continue
+                    # 4c) Fallback edificio completo con timeout ampliado (macro-fincas tardan ~10-15s)
+                    attempt_full = self.api_client.consulta_dnploc(
                         provincia=provincia,
                         municipio=municipio,
                         sigla=sigla_c,
                         calle=calle_c,
                         numero=cand_num,
+                        timeout_s=full_building_timeout,
                     )
-                    last_res = attempt
-                    if attempt.ok:
-                        return attempt, sigla_c, calle_c, cand_num
+                    last_res = attempt_full
+                    if attempt_full.ok:
+                        return attempt_full, sigla_c, calle_c, cand_num
             return last_res, vias[0][0], vias[0][1], nums[0]
 
         res, resolved_sigla, resolved_calle, resolved_num = _try_dnploc(via_candidates, num_candidates)
 
-        # 4. Si falla, consultar el Callejero Oficial del Catastro (ConsultaVia) para descubrir
+        # 5. Si falla, consultar el Callejero Oficial del Catastro (ObtenerCallejero) para descubrir
         #    sigla exacta (ej. AV en vez de CL para Josep Tarradellas) y nombre oficial catalán/castellano
         if not res or not res.ok:
             via_res = self.api_client.consulta_via(
@@ -365,7 +438,7 @@ class CatastroEnrichmentTool:
                     parsed["sigla"] = resolved_sigla
                     parsed["calle"] = resolved_calle
 
-        # 5. Fallback geográfico por coordenadas (Consulta_RCCOOR -> Consulta_DNPRC) si tenemos lat/lon
+        # 6. Fallback geográfico por coordenadas (Consulta_RCCOOR -> Consulta_DNPRC) si tenemos lat/lon
         if (not res or not res.ok) and geo_lat is not None and geo_lon is not None:
             coor_res = self.api_client.consulta_rccoor(lat=geo_lat, lon=geo_lon)
             if coor_res.ok and coor_res.data:
@@ -375,12 +448,25 @@ class CatastroEnrichmentTool:
                         ref_cat=parcelas[0]["rc14"],
                         provincia=provincia,
                         municipio=municipio,
+                        timeout_s=full_building_timeout,
                     )
                     if dnprc_res.ok:
                         res = dnprc_res
 
         if not res or not res.ok:
             err_msg = (res.error_message if res else None) or "Catastro DNPLOC no devolvió coincidencias."
+            if res and res.error_category == "network":
+                hint = (
+                    f"La Sede Electrónica del Catastro no ha respondido a tiempo para '{parsed['calle']} {raw_num}' "
+                    f"({municipio}). Puedes reintentar en unos segundos o facilitarme directamente la referencia catastral (20 caracteres)."
+                )
+                return CatastroEnrichmentResult(
+                    success=False,
+                    source_mode="dnploc_timeout",
+                    needs_address_clarification=False,
+                    clarification_hint=hint,
+                    summary=hint,
+                )
             hint = (
                 f"No he encontrado '{parsed['calle']} {raw_num}' en el Catastro de {municipio}. "
                 "Confírmame el tipo de vía (calle/avenida) y el número de portal exacto para localizar la referencia catastral."
@@ -437,19 +523,13 @@ class CatastroEnrichmentTool:
 
         units = data.get("units") or []
         if data.get("multiple_units") and units:
-            # Intentar cruzar con escalera, planta y puerta (priorizando componentes LLM / escalera_piso_puerta)
-            escalera = parsed.get("escalera")
-            planta = parsed.get("planta")
-            puerta = parsed.get("puerta")
-            if inm.escalera_piso_puerta and (not planta or not puerta or not escalera):
-                if not escalera and (m_esc := re.search(r"\b(?:esc\.?|escalera)\s*([A-Za-z0-9]+)\b", inm.escalera_piso_puerta, re.IGNORECASE)):
-                    escalera = m_esc.group(1).strip().upper()
-                m_pp = re.search(r"(\d{1,2})\s*[ºª°]?\s*[-,/ ]*\s*([A-Za-z0-9]{1,3})?", inm.escalera_piso_puerta)
-                if m_pp:
-                    planta = planta or _norm_unit_token(m_pp.group(1))
-                    puerta = puerta or (_norm_unit_token(m_pp.group(2)) if m_pp.group(2) else None)
-                elif "bajo" in inm.escalera_piso_puerta.lower() or "baix" in inm.escalera_piso_puerta.lower():
-                    planta = planta or "BJ"
+            def _is_residential_unit(u: dict[str, Any]) -> bool:
+                uso = str(u.get("uso") or "").lower()
+                if not uso:
+                    return True
+                return "residencial" in uso and not any(
+                    k in uso for k in ("almacen", "almacén", "estacionamiento", "garaje", "trastero")
+                )
 
             matched_rc: Optional[str] = None
             candidates: list[dict[str, Any]] = []
@@ -471,6 +551,10 @@ class CatastroEnrichmentTool:
                         and (not puerta or _norm_unit_token(u.get("puerta")) == _norm_unit_token(puerta))
                         and u.get("referencia_catastral")
                     ]
+                # Priorizar viviendas residenciales frente a parkings/trasteros si hay mezcla
+                res_only = [u for u in candidates if _is_residential_unit(u)]
+                if res_only:
+                    candidates = res_only
                 if len(candidates) == 1:
                     matched_rc = str(candidates[0]["referencia_catastral"]).strip().upper()
 
@@ -495,7 +579,10 @@ class CatastroEnrichmentTool:
                 opts = "; ".join(
                     f"{idx + 1}) "
                     + (f"Esc. {u.get('escalera')} " if u.get("escalera") else "")
-                    + f"{u.get('planta') or '?'}º {u.get('puerta') or '?'}ª (RC {u.get('referencia_catastral')})"
+                    + f"{u.get('planta') or '?'}º {u.get('puerta') or '?'}ª"
+                    + (f" · {u.get('uso')}" if u.get("uso") else "")
+                    + (f" · {int(round(u['superficie_construida_m2']))} m²" if u.get("superficie_construida_m2") else "")
+                    + f" (RC {u.get('referencia_catastral')})"
                     for idx, u in enumerate(short_list)
                 )
                 hint = f"He encontrado varias fincas posibles en Catastro: {opts}. Indícame cuál corresponde."
@@ -515,8 +602,8 @@ class CatastroEnrichmentTool:
                 needs_floor_door=True,
                 candidate_units_count=len(units),
                 summary=(
-                    f"Edificio localizado en Catastro con {len(units)} fincas: "
-                    "falta confirmar planta y puerta exactas para seleccionar la referencia catastral."
+                    f"Edificio localizado en Catastro con {len(units)} fincas en {parsed['sigla']} {parsed['calle']} {raw_num}. "
+                    f"Confírmame escalera, planta y puerta exactas para seleccionar la referencia catastral."
                 ),
             )
 

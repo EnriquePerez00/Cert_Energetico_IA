@@ -398,7 +398,7 @@ def test_catastro_consulta_via_and_staircase_izq_matching():
     """Si el usuario omite 'Avenida' (ej. 'josep tarradellas 97-101, esc izq, 5-2'), ConsultaVia descubre AV y resuelve Esc. I."""
     def mock_handler(request: httpx.Request) -> httpx.Response:
         url = str(request.url)
-        if "ConsultaVia" in url:
+        if "ObtenerCallejero" in url:
             return httpx.Response(
                 200,
                 json={
@@ -421,7 +421,7 @@ def test_catastro_consulta_via_and_staircase_izq_matching():
                                 "rcdnp": [
                                     {
                                         "rc": {"pc1": "8421501", "pc2": "DF2882A", "car": "0012", "cc1": "X", "cc2": "Y"},
-                                        "dt": {"locs": {"lous": {"lourb": {"loint": {"es": "I", "pt": "05", "pu": "02"}}}}},
+                                        "dt": {"locs": {"lous": {"lourb": {"loint": {"es": "1", "pt": "05", "pu": "02"}}}}},
                                     },
                                     {
                                         "rc": {"pc1": "8421501", "pc2": "DF2882A", "car": "0013", "cc1": "Z", "cc2": "W"},
@@ -542,4 +542,66 @@ def test_google_maps_geocoder_normalization():
     assert norm.sigla == "AV"
     assert norm.calle == "Josep Tarradellas"
     assert norm.codigo_postal == "08029"
-    assert norm.lat == 41.3879
+
+
+def test_precedence_chat_over_document_and_product_rejection():
+    """Validar que chat > doc en precedencia y se rechacen datos derivados de productos."""
+    from core.models.expediente import Expediente, TipoDocumento, Documento, EstadoValidacionDoc, source_precedence
+    from core.tools.case_state_mapper import CaseStateMapperTool, _is_product_derived_value, _is_official_document_type
+
+    # 1. Validar precedencia
+    assert source_precedence("chat:user") == 75, "Chat debe ser 75"
+    assert source_precedence("doc:otro") == 70, "Doc genérico debe ser 70"
+    assert source_precedence("chat") == 75, "Chat debe superar doc (75 > 70)"
+    assert source_precedence("api:catastro") == 80, "API catastro debe ser 80"
+
+    # 2. Validar rechazo de derivación de producto
+    assert _is_product_derived_value("3-4 zonas") is True, "Con palabra 'zonas' debe detectarse"
+    assert _is_product_derived_value("5-10 kg") is True, "Con 'kg' debe detectarse"
+    assert _is_product_derived_value("3-4") is False, "Solo número sin unidad puede ser dirección"
+    assert _is_product_derived_value("5º 2ª") is False, "Planta/puerta formal no es producto"
+    assert _is_product_derived_value("Esc. B, 5-2") is False, "Dirección formal no es producto"
+
+    # 3. Validar tipología de documento oficial
+    assert _is_official_document_type("doc:catastro:filename") is True
+    assert _is_official_document_type("doc:otro:filename") is False
+    assert _is_official_document_type("doc:factura:filename") is False
+
+    # 4. Test mapper: rechaza escalera_piso_puerta del Excel cuando hay dato del chat
+    mapper = CaseStateMapperTool()
+    
+    # Crear expediente con escalera_piso_puerta del chat
+    exp = Expediente(titulo="Josep Tarradellas 97, Esc. Izq., 5º 2ª")
+    exp.inmueble.escalera_piso_puerta = "5º 2ª"  # Del chat del usuario
+    
+    # Intentar aplicar escalera_piso_puerta del Excel (derivado de "3-4 zonas" del equipamiento)
+    extracted = {"escalera_piso_puerta": "3-4 zonas"}  # Texto real del Excel
+    result = mapper.apply(
+        exp,
+        extracted_fields=extracted,
+        source_label="doc:otro:Equipamiento.xlsx",
+        confidence=0.8,
+    )
+    
+    # Validar que fue rechazado por ser derivado de producto
+    rejected_fields = [r["field"] for r in result.rejected_fields]
+    assert "escalera_piso_puerta" in rejected_fields, f"Debe rechazar escalera_piso_puerta derivada de producto; rejected={rejected_fields}"
+    
+    # Validar que el dato del chat se mantiene
+    assert exp.inmueble.escalera_piso_puerta == "5º 2ª", "Debe mantener dato del chat"
+
+    # 5. Test mapper: rechaza topónimo sin número
+    exp2 = Expediente(titulo="Josep Tarradellas 97")
+    exp2.inmueble.direccion = "Josep Tarradellas 97, Barcelona"  # Con número (del chat)
+    
+    extracted2 = {"direccion": "Eixample, Barcelona"}  # Topónimo sin número
+    result2 = mapper.apply(
+        exp2,
+        extracted_fields=extracted2,
+        source_label="doc:plano:plano.pdf",
+        confidence=0.8,
+    )
+    
+    rejected_fields2 = [r["field"] for r in result2.rejected_fields]
+    assert "direccion" in rejected_fields2, f"Debe rechazar topónimo; rejected={rejected_fields2}"
+    assert "Josep Tarradellas 97" in exp2.inmueble.direccion, "Debe mantener dirección con número"

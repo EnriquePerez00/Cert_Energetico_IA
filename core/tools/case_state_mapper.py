@@ -20,6 +20,32 @@ _CP_PREFIX_TO_TERRITORY: dict[str, tuple[str, str]] = {
     "41": ("ES-AN", "Sevilla"),
 }
 
+# Patrones de producto: impide confundir "3-4 zonas" con "3º planta 4ª puerta"
+_PRODUCT_PATTERN_RE = re.compile(
+    r"(\b\d+[-–]\d+\s+(?:zonas?|kg|g|l|cm|mm|w|kw|kva|hp|rpm|db|db\(a\)|bar|v|a|°c|°f)\b)|"
+    r"(\bmodelo\s+\d+[-–]\d+\b)|"
+    r"(\bserie\s+\d+[-–]\d+\b)",
+    re.IGNORECASE
+)
+
+
+def _is_official_document_type(source_label: str) -> bool:
+    """Devuelve True si la fuente es un documento de tipo oficial/catastral (no genérico)."""
+    src = (source_label or "").lower()
+    return any(
+        src.startswith(p)
+        for p in ("doc:catastro", "doc:recibo_ibi", "doc:escritura_nota_simple", 
+                  "doc:xml_cee", "doc:nota_simple", "doc:plano", "api:catastro")
+    )
+
+
+def _is_product_derived_value(value_str: str) -> bool:
+    """Devuelve True si el valor parece venir de una descripción de producto (ej. '3-4 zonas')."""
+    if not isinstance(value_str, str):
+        return False
+    return bool(_PRODUCT_PATTERN_RE.search(value_str))
+
+
 
 def _validate_field_value(field_name: str, value: Any) -> tuple[bool, Optional[str]]:
     """Validación sintáctica y de rangos plausibles determinista ($0) antes de persistir."""
@@ -130,6 +156,48 @@ class CaseStateMapperTool:
                     continue
 
                 effective_val = val
+                # No sobrescribir una dirección con calle+número por un topónimo genérico sin número (ej. "Eixample")
+                if (
+                    key == "direccion"
+                    and not replace_address
+                    and not force_override
+                    and inm.direccion
+                    and re.search(r"\d+", str(inm.direccion))
+                    and not re.search(r"\d+", str(effective_val or ""))
+                ):
+                    result.rejected_fields.append({
+                        "field": key,
+                        "value": val,
+                        "reason": "Topónimo sin número rechazado — se mantiene dirección con número ya registrada"
+                    })
+                    continue
+
+                # No mapear escalera_piso_puerta desde documentos genéricos (doc:otro, doc:factura, etc.)
+                # Solo de documentos oficiales catastral/ibi/escritura o si ya hay dato del usuario
+                if (
+                    key == "escalera_piso_puerta"
+                    and not replace_address
+                    and not force_override
+                    and inm.escalera_piso_puerta
+                    and not _is_official_document_type(source_label)
+                ):
+                    result.rejected_fields.append({
+                        "field": key,
+                        "value": val,
+                        "reason": "Campo escalera/planta/puerta de documento no-oficial rechazado — se mantiene dato del usuario"
+                    })
+                    continue
+
+                # Descartar escalera_piso_puerta si parece derivado de producto (ej. "3-4" de "3-4 zonas")
+                if key == "escalera_piso_puerta" and _is_product_derived_value(str(val)):
+                    result.rejected_fields.append({
+                        "field": key,
+                        "value": val,
+                        "reason": "Valor parece provenir de descripción de producto (ej. '3-4 zonas'), no de dirección"
+                    })
+                    continue
+
+
                 # Merge parcial para direccion_componentes: corregir solo el portal ("es el 97")
                 # NO debe borrar escalera, planta ni puerta ya aportadas por el usuario.
                 if (

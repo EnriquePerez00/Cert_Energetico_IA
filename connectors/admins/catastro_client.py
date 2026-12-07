@@ -17,7 +17,10 @@ CATASTRO_DNPLOC_URL = (
     "https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero/COVCCallejero.svc/json/Consulta_DNPLOC"
 )
 CATASTRO_VIA_URL = (
-    "https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero/COVCCallejero.svc/json/ConsultaVia"
+    "https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero/COVCCallejero.svc/json/ObtenerCallejero"
+)
+CATASTRO_NUMERERO_URL = (
+    "https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero/COVCCallejero.svc/json/ObtenerNumerero"
 )
 CATASTRO_RCCOOR_URL = (
     "https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero/COVCCoordenadas.svc/json/Consulta_RCCOOR"
@@ -48,6 +51,7 @@ class CatastroApiClient:
         ref_cat: str,
         provincia: str = "BARCELONA",
         municipio: str = "BARCELONA",
+        timeout_s: Optional[float] = None,
     ) -> AdminApiResult:
         rc = (ref_cat or "").strip().upper()
         params = {
@@ -59,7 +63,7 @@ class CatastroApiClient:
             admin_code=self.admin_code,
             url=CATASTRO_DNPRC_URL,
             params=params,
-            timeout_s=self.timeout_s,
+            timeout_s=timeout_s or self.timeout_s,
             transport=self.transport,
         )
         if not res.ok:
@@ -92,19 +96,33 @@ class CatastroApiClient:
         sigla: str,
         calle: str,
         numero: str,
+        *,
+        bloque: str = "",
+        escalera: str = "",
+        planta: str = "",
+        puerta: str = "",
+        timeout_s: Optional[float] = None,
     ) -> AdminApiResult:
-        params = {
+        params: dict[str, str] = {
             "Provincia": _norm_upper(provincia),
             "Municipio": _norm_upper(municipio),
             "Sigla": _norm_upper(sigla),
             "Calle": _norm_upper(calle),
             "Numero": str(numero).strip(),
         }
+        if bloque:
+            params["Bloque"] = _norm_upper(bloque)
+        if escalera:
+            params["Escalera"] = _norm_upper(escalera)
+        if planta:
+            params["Planta"] = _norm_upper(planta)
+        if puerta:
+            params["Puerta"] = _norm_upper(puerta)
         res = perform_get_json(
             admin_code=self.admin_code,
             url=CATASTRO_DNPLOC_URL,
             params=params,
-            timeout_s=self.timeout_s,
+            timeout_s=timeout_s or self.timeout_s,
             transport=self.transport,
         )
         if not res.ok:
@@ -136,7 +154,7 @@ class CatastroApiClient:
             "Provincia": _norm_upper(provincia),
             "Municipio": _norm_upper(municipio),
             "TipoVia": _norm_upper(tipo_via),
-            "NombreVia": _norm_upper(nombre_via),
+            "NomVia": _norm_upper(nombre_via),
         }
         res = perform_get_json(
             admin_code=self.admin_code,
@@ -175,6 +193,60 @@ class CatastroApiClient:
         res.data = {"vias": vias}
         return res
 
+    def consulta_numerero(
+        self,
+        provincia: str,
+        municipio: str,
+        tipo_via: str,
+        nom_via: str,
+        numero: str,
+    ) -> AdminApiResult:
+        """Valida rápidamente un portal en el numerero del Catastro y devuelve su RC de parcela (14 chars)."""
+        params = {
+            "Provincia": _norm_upper(provincia),
+            "Municipio": _norm_upper(municipio),
+            "TipoVia": _norm_upper(tipo_via),
+            "NomVia": _norm_upper(nom_via),
+            "Numero": str(numero).strip(),
+        }
+        res = perform_get_json(
+            admin_code=self.admin_code,
+            url=CATASTRO_NUMERERO_URL,
+            params=params,
+            timeout_s=self.timeout_s,
+            transport=self.transport,
+        )
+        if not res.ok:
+            return res
+        root = res.data.get("consulta_numereroResult") or res.data
+        if root.get("lerr"):
+            return AdminApiResult(
+                admin_code=self.admin_code,
+                endpoint=CATASTRO_NUMERERO_URL,
+                ok=False,
+                status_code=res.status_code,
+                error_category="business_error",
+                error_message=f"Catastro ObtenerNumerero sin coincidencias: {root.get('lerr')}",
+                attempts=res.attempts,
+                fallback_used=True,
+            )
+        raw_nums = root.get("nump") or []
+        if isinstance(raw_nums, dict):
+            raw_nums = [raw_nums]
+        portales: list[dict[str, str]] = []
+        seen: set[str] = set()
+        for item in raw_nums:
+            if not isinstance(item, dict):
+                continue
+            pc = item.get("pc") or {}
+            rc14 = f"{pc.get('pc1', '')}{pc.get('pc2', '')}".strip().upper()
+            pnp = str((item.get("num") or {}).get("pnp") or "").strip()
+            if rc14 and rc14 not in seen:
+                seen.add(rc14)
+                portales.append({"rc14": rc14, "numero": pnp})
+        res.data = {"portales": portales}
+        return res
+
     def consulta_rccoor(
         self,
         lat: float,
@@ -184,8 +256,8 @@ class CatastroApiClient:
         """Resuelve la Referencia Catastral de parcela (14 chars) a partir de coordenadas geográficas."""
         params = {
             "SRS": srs,
-            "Coordenada_X": f"{lon:.6f}",
-            "Coordenada_Y": f"{lat:.6f}",
+            "CoorX": f"{lon:.6f}",
+            "CoorY": f"{lat:.6f}",
         }
         res = perform_get_json(
             admin_code=self.admin_code,
@@ -251,12 +323,18 @@ class CatastroApiClient:
                     ((item.get("dt") or {}).get("locs") or {}).get("lous", {}).get("lourb", {}).get("loint")
                     or {}
                 )
+                u_debi = item.get("debi") or {}
+                u_sfc = u_debi.get("sfc")
+                u_ant = u_debi.get("ant")
                 units.append(
                     {
                         "referencia_catastral": u_rc or None,
                         "escalera": str(loint.get("es") or "").strip(),
                         "planta": str(loint.get("pt") or "").strip(),
                         "puerta": str(loint.get("pu") or "").strip(),
+                        "uso": u_debi.get("luso"),
+                        "superficie_construida_m2": float(u_sfc) if u_sfc not in (None, "") else None,
+                        "anio_construccion": int(u_ant) if u_ant not in (None, "") else None,
                         "direccion_catastral": item.get("ldt"),
                     }
                 )

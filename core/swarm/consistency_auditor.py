@@ -175,10 +175,28 @@ class ConsistencyAuditorAgent(BaseAgent):
                 prev_val = last_prev.get("value") or last_prev.get("proposed_value")
                 prev_norm = re.sub(r"[^a-z0-9]", "", str(prev_val or "").lower())
                 if current_norm and prev_norm and current_norm not in prev_norm and prev_norm not in current_norm:
-                    question = (
-                        f"La dirección difiere entre fuentes ('{prev_val}' vs '{addr_prov.value}'). "
-                        "¿Cuál es la dirección exacta (con escalera/piso/puerta)?"
-                    )
+                    suggested_full = None
+                    try:
+                        from connectors.admins.google_maps_client import GoogleMapsClient
+                        gmaps = GoogleMapsClient()
+                        if gmaps.enabled:
+                            candidate = str(addr_prov.value) if re.search(r"\d+", str(addr_prov.value or "")) else str(prev_val)
+                            res = gmaps.geocode(candidate, municipio=expediente.inmueble.municipio)
+                            if res and res.formatted_address:
+                                suggested_full = res.formatted_address
+                    except Exception:
+                        suggested_full = None
+
+                    if suggested_full:
+                        question = (
+                            f"La dirección difiere entre fuentes ('{prev_val}' vs '{addr_prov.value}'). "
+                            f"¿Confirmas **{suggested_full}** o cuál es la dirección exacta (con escalera/piso/puerta)?"
+                        )
+                    else:
+                        question = (
+                            f"La dirección difiere entre fuentes ('{prev_val}' vs '{addr_prov.value}'). "
+                            "¿Cuál es la dirección exacta (con escalera/piso/puerta)?"
+                        )
                     expediente.inmueble.mark_field_needs_confirmation("direccion", question)
                     self._add_or_keep(
                         existing_resolved,

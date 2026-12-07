@@ -41,7 +41,7 @@
   width: 6px;
   height: 6px;
   border-radius: 9999px;
-  background-color: #10b981;
+  background-color: #64748b;
   animation: typing-bounce 1.2s infinite ease-in-out;
   opacity: 0.4;
 }
