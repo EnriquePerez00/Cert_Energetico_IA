@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:annotation>
+    <xs:documentation>
+      Esquema canónico compatible con el archivo de intercambio XML del MITECO
+      (DatosEnergeticosDelEdificio v2.1 - Procedimiento Simplificado CE3X v3.2).
+    </xs:documentation>
+  </xs:annotation>
+
+  <xs:simpleType name="LetraCalificacionType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="A"/>
+      <xs:enumeration value="B"/>
+      <xs:enumeration value="C"/>
+      <xs:enumeration value="D"/>
+      <xs:enumeration value="E"/>
+      <xs:enumeration value="F"/>
+      <xs:enumeration value="G"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:element name="DatosEnergeticosDelEdificio">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="DatosDelCertificador" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="NombreyApellidos" type="xs:string" minOccurs="0"/>
+              <xs:element name="NIF" type="xs:string" minOccurs="0"/>
+              <xs:element name="RazonSocial" type="xs:string" minOccurs="0"/>
+              <xs:element name="Titulacion" type="xs:string" minOccurs="0"/>
+              <xs:element name="NumeroColegiado" type="xs:string" minOccurs="0"/>
+              <xs:element name="Fecha" type="xs:string" minOccurs="0"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+
+        <xs:element name="IdentificacionEdificio">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="NombreDelEdificio" type="xs:string" minOccurs="0"/>
+              <xs:element name="Procedimiento" type="xs:string"/>
+              <xs:element name="AlcanceInformacionXML" type="xs:string" minOccurs="0"/>
+              <xs:element name="TipoDeEdificio" type="xs:string"/>
+              <xs:element name="NormativaVigente" type="xs:string"/>
+              <xs:element name="ReferenciaCatastral" type="xs:string"/>
+              <xs:element name="Direccion" type="xs:string" minOccurs="0"/>
+              <xs:element name="Municipio" type="xs:string"/>
+              <xs:element name="Provincia" type="xs:string" minOccurs="0"/>
+              <xs:element name="ComunidadAutonoma" type="xs:string" minOccurs="0"/>
+              <xs:element name="ZonaClimatica" type="xs:string"/>
+              <xs:element name="AnoConstruccion" type="xs:integer"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+
+        <xs:element name="DatosGeneralesyGeometria">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="NumeroDePlantasSobreRasante" type="xs:integer" minOccurs="0"/>
+              <xs:element name="SuperficieUtilHabitable" type="xs:decimal"/>
+              <xs:element name="SuperficieConstruida" type="xs:decimal" minOccurs="0"/>
+              <xs:element name="AlturaLibrePlanta" type="xs:decimal" minOccurs="0"/>
+              <xs:element name="VolumenEspacioHabitable" type="xs:decimal" minOccurs="0"/>
+              <xs:element name="OrientacionPrincipal" type="xs:string" minOccurs="0"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+
+        <xs:element name="DatosEnvolventeTermica" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="ModoDefinicion" type="xs:string" minOccurs="0"/>
+              <xs:element name="TransmitanciaFachada" type="xs:decimal" minOccurs="0"/>
+              <xs:element name="TransmitanciaCubierta" type="xs:decimal" minOccurs="0"/>
+              <xs:element name="TransmitanciaSuelo" type="xs:decimal" minOccurs="0"/>
+              <xs:element name="TransmitanciaHuecos" type="xs:decimal" minOccurs="0"/>
+              <xs:element name="PuentesTermicosPorDefecto" type="xs:boolean" minOccurs="0"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+
+        <xs:element name="InstalacionesTermicas" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Equipo" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="Tipo" type="xs:string"/>
+                    <xs:element name="Servicio" type="xs:string"/>
+                    <xs:element name="Combustible" type="xs:string"/>
+                    <xs:element name="PotenciaNominalKw" type="xs:decimal" minOccurs="0"/>
+                    <xs:element name="RendimientoEstacional" type="xs:decimal"/>
+                    <xs:element name="MarcaModelo" type="xs:string" minOccurs="0"/>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+
+        <xs:element name="Demanda">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="DemandaCalefaccion" type="xs:decimal"/>
+              <xs:element name="DemandaRefrigeracion" type="xs:decimal"/>
+              <xs:element name="DemandaACS" type="xs:decimal" minOccurs="0"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+
+        <xs:element name="Consumo">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="EnergiaPrimariaNoRenovable" type="xs:decimal"/>
+              <xs:element name="EnergiaFinalTotal" type="xs:decimal" minOccurs="0"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+
+        <xs:element name="EmisionesCO2" type="xs:decimal"/>
+
+        <xs:element name="Calificacion">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="CalificacionEnergiaPrimaria" type="LetraCalificacionType"/>
+              <xs:element name="CalificacionEmisionesCO2" type="LetraCalificacionType"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+
+        <xs:element name="MedidasDeMejora">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="MedidaDeMejora" minOccurs="1" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="Nombre" type="xs:string"/>
+                    <xs:element name="Categoria" type="xs:string" minOccurs="0"/>
+                    <xs:element name="Descripcion" type="xs:string" minOccurs="0"/>
+                    <xs:element name="AhorroEnergiaPrimariaPct" type="xs:decimal" minOccurs="0"/>
+                    <xs:element name="NuevaEnergiaPrimariaNoRenovable" type="xs:decimal" minOccurs="0"/>
+                    <xs:element name="NuevasEmisionesCO2" type="xs:decimal" minOccurs="0"/>
+                    <xs:element name="NuevaCalificacion" type="LetraCalificacionType" minOccurs="0"/>
+                    <xs:element name="CosteEstimadoEur" type="xs:decimal" minOccurs="0"/>
+                    <xs:element name="PlazoAmortizacionAnos" type="xs:decimal" minOccurs="0"/>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="version" type="xs:string" use="optional"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

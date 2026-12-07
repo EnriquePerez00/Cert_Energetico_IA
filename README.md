@@ -34,3 +34,19 @@ Abrir en el navegador: http://127.0.0.1:8000
 ```bash
 pytest -v
 ```
+
+## Motor CE3X v3.2 y Servidor MCP (`ce3x-calc-server`)
+
+1. **Descargar e instalar CE3X v3.2 oficial (MITECO):**
+```bash
+.venv/bin/python scripts/install_ce3x.py
+```
+2. **Arrancar el servidor MCP en modo `stdio` (Claude / Cursor / agentes locales):**
+```bash
+.venv/bin/python -m mcp_servers.ce3x_server --transport stdio
+```
+3. **Arrancar el servidor MCP en modo `streamable-http` (puerto `8001`):**
+```bash
+.venv/bin/python -m mcp_servers.ce3x_server --transport streamable-http --host 127.0.0.1 --port 8001
+```
+Herramientas MCP expuestas: `parse_cadastral_data`, `compile_ce3x_payload`, `run_ce3x_headless` y `validate_miteco_xml`. Configuración cliente de ejemplo en `mcp_servers/ce3x_server/mcp_config.example.json`.

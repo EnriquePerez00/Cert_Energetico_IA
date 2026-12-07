@@ -84,6 +84,44 @@ class DocumentIntakeAgent(BaseAgent):
         """Skill de lectura de contenido de un documento almacenado del expediente."""
         return self.vault_tool.read_document_text(expediente, doc_id)
 
+    def resolve_and_enrich_from_catastro(self, expediente: Expediente) -> CatastroEnrichmentResult:
+        """Etapa B completa: si falta RC pero hay dirección+municipio, resuelve vía DNPLOC y luego enriquece vía DNPRC."""
+        if not expediente.inmueble.referencia_catastral and expediente.inmueble.direccion:
+            loc_res = self.catastro_tool.resolve_rc_from_address(expediente)
+            if loc_res.needs_floor_door or loc_res.needs_address_clarification:
+                action_name = (
+                    "tool:catastro_dnploc_ambiguous"
+                    if loc_res.needs_floor_door
+                    else "tool:catastro_dnploc_not_found"
+                )
+                self.record_trace(
+                    expediente,
+                    action=action_name,
+                    summary=loc_res.summary,
+                    details={
+                        "tool": self.catastro_tool.name,
+                        "source_mode": loc_res.source_mode,
+                        "candidate_units_count": loc_res.candidate_units_count,
+                        "needs_floor_door": loc_res.needs_floor_door,
+                        "needs_address_clarification": loc_res.needs_address_clarification,
+                    },
+                    llm_called=False,
+                )
+                return loc_res
+            if loc_res.success and loc_res.referencia_catastral:
+                self.record_trace(
+                    expediente,
+                    action="tool:catastro_dnploc_resolved",
+                    summary=loc_res.summary,
+                    details={
+                        "tool": self.catastro_tool.name,
+                        "source_mode": loc_res.source_mode,
+                        "referencia_catastral": loc_res.referencia_catastral,
+                    },
+                    llm_called=False,
+                )
+        return self.enrich_from_catastro(expediente)
+
     def enrich_from_catastro(self, expediente: Expediente) -> CatastroEnrichmentResult:
         """Etapa B: Invoca autónomamente la Sede Electrónica del Catastro cuando hay RC de 20 chars."""
         result = self.catastro_tool.enrich(expediente)
@@ -146,6 +184,9 @@ class DocumentIntakeAgent(BaseAgent):
 
         extracted = extraction.extracted_fields
         equipos = extraction.equipos_detectados
+        zonas_termicas = extraction.zonas_termicas
+        cerramientos = extraction.cerramientos
+        extraction_notes = extraction.notes
         confidence = extraction.confidence
         llm_called = extraction.llm_called
 
@@ -171,20 +212,45 @@ class DocumentIntakeAgent(BaseAgent):
             confidence=confidence,
         )
 
-        # 4. Etapa D: Mapeo al objeto canónico del expediente (4 bloques + Equipos térmicos)
+        # 4. Etapa D: Mapeo al objeto canónico del expediente (4 bloques + Equipos + Zonas + Cerramientos)
         mapping = self.mapper_tool.apply(
             expediente,
             extracted_fields=extracted,
             source_label=source_label,
             confidence=confidence,
             equipos=equipos,
+            zonas_termicas=zonas_termicas,
+            cerramientos=cerramientos,
             source_doc_id=doc.id,
         )
         conflicts = mapping.conflicts
 
-        # Estado de validación documental
+        # Estado de validación documental + diagnóstico accionable si el archivo es ilegible o incompleto
+        is_image_or_pdf = (mime_type or "").lower().startswith(("image/", "application/pdf"))
+        unreadable_hint: Optional[str] = None
         if conflicts:
             val_status = EstadoValidacionDoc.INCONSISTENTE
+        elif len(content_bytes) == 0 or (is_image_or_pdf and not extracted and not equipos and confidence < 0.45):
+            val_status = EstadoValidacionDoc.INCOMPLETO
+            if doc_type in (
+                TipoDocumento.FOTO_PLACA_CALDERA_ACS,
+                TipoDocumento.FOTO_PLACA_CLIMA,
+                TipoDocumento.FICHA_EQUIPO_FOTO,
+            ):
+                unreadable_hint = (
+                    "No se han podido leer los datos del equipo (imagen borrosa, recortada o sin texto legible). "
+                    "Puedes subir una foto más nítida de la placa o escribir marca, modelo y combustible en el chat."
+                )
+            elif doc_type in (TipoDocumento.RECIBO_IBI, TipoDocumento.CATASTRO, TipoDocumento.ESCRITURA_NOTA_SIMPLE):
+                unreadable_hint = (
+                    "No se han detectado datos legibles en el documento (PDF escaneado sin texto o archivo incompleto). "
+                    "Puedes subir una copia más nítida o indicar la dirección exacta o referencia catastral de 20 caracteres."
+                )
+            else:
+                unreadable_hint = (
+                    "El archivo no contiene datos legibles o está incompleto. "
+                    "Puedes subir una versión más nítida o aportar el dato directamente en el chat."
+                )
         elif extracted or equipos or doc_type in (
             TipoDocumento.JUSTIFICANTE_TASA,
             TipoDocumento.PDF_CEE,
@@ -202,15 +268,25 @@ class DocumentIntakeAgent(BaseAgent):
             val_status = EstadoValidacionDoc.VALIDO
         else:
             val_status = EstadoValidacionDoc.INCOMPLETO
+            unreadable_hint = (
+                "No se han podido extraer campos estructurados del archivo. "
+                "Indica el dato clave en el chat o adjunta un documento alternativo (IBI, nota simple, plano o foto de equipo)."
+            )
 
         extra_eq_msg = f" + {len(equipos)} equipo(s) térmico(s) identificado(s)" if equipos else ""
         summary = (
             f"Documento '{filename}' clasificado como {doc_type.value} ({val_status.value}). "
             f"Campos extraídos: {', '.join(extracted.keys()) if extracted else 'ninguno estructurado'}{extra_eq_msg}."
         )
+        if unreadable_hint:
+            summary = f"{summary} {unreadable_hint}"
         doc.validation_status = val_status
         doc.summary = summary
         doc.notes = [f"Conflicto en {c['field']}: {c['existing_value']} vs {c['new_value']}" for c in conflicts]
+        if extraction_notes:
+            doc.notes.extend(extraction_notes)
+        if unreadable_hint:
+            doc.notes.append(unreadable_hint)
         if equipos:
             for eq in equipos:
                 eq_desc = " ".join(

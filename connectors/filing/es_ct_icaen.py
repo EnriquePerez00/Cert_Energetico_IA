@@ -17,6 +17,22 @@ class IcaenFilingConnector(FilingConnector):
     connector_id = "es-ct-icaen"
     portal_name = "ICAEN — Tràmits gencat (Catalunya)"
 
+    @staticmethod
+    def compute_effective_fee(
+        base_fee_eur: float, rating: str | None
+    ) -> tuple[float, bool, str | None]:
+        """Calcula la tasa efectiva del ICAEN según calificación energética:
+        - Letra A: EXENTA (0,00 €) -> pasa a trámite SIN_PAGO_AGENTE.
+        - Letra B: Bonificación 50% -> sigue siendo CON_PAGO_USUARIO.
+        - Letras C–G o sin estimar: tarifa completa -> CON_PAGO_USUARIO.
+        """
+        letter = (rating or "").strip().upper()
+        if letter == "A":
+            return 0.0, True, "Exención 100% tasa ICAEN por calificación energética A."
+        if letter == "B":
+            return round(base_fee_eur * 0.5, 2), False, "Bonificación 50% tasa ICAEN por calificación energética B."
+        return round(base_fee_eur, 2), False, None
+
     def _infer_object_type(self, expediente: Expediente) -> str:
         if expediente.familia in (
             FamiliaEdificacion.B_OBRA_NUEVA,
@@ -48,12 +64,20 @@ class IcaenFilingConnector(FilingConnector):
                 f"Existen {len(critical)} contradicciones críticas sin resolver en auditoría."
             )
 
-        # 3. Validación presencial y firma del técnico competente (HITL obligatorio + integridad PAdES)
+        # 3. Validación presencial, Acta de Visita firmada (art. 6.5 RD 390/2021) y firma del técnico (HITL)
         tech = expediente.borrador_tecnico
         pkg = expediente.paquete_registro
+        doc_types = {d.doc_type for d in expediente.documentos}
+
         if not tech.technician_validated:
             blockers.append(
                 "Falta validación presencial / revisión técnica por técnico competente habilitado (HITL)."
+            )
+
+        acta_visita_firmada = bool(pkg.acta_visita_firmada or TipoDocumento.ACTA_VISITA in doc_types)
+        if not acta_visita_firmada:
+            blockers.append(
+                "Falta Acta de Visita Presencial firmada por el cliente/representante y el técnico (art. 6.5 RD 390/2021)."
             )
 
         sig_ev = pkg.signature_evidence
@@ -77,7 +101,6 @@ class IcaenFilingConnector(FilingConnector):
             )
 
         # 4. Verificación XML y PDF consistentes
-        doc_types = {d.doc_type for d in expediente.documentos}
         xml_present = TipoDocumento.XML_CEE in doc_types or pkg.xml_present
         pdf_present = TipoDocumento.PDF_CEE in doc_types or pkg.pdf_present
         xml_pdf_consistent = xml_present and pdf_present and not any(
@@ -118,23 +141,39 @@ class IcaenFilingConnector(FilingConnector):
                     "Falta acreditar titularidad o autorización de representación del propietario/promotor."
                 )
 
-        # 6. Tasa ICAEN confirmada explícitamente (nunca pago automático sin confirmación)
-        fee_ok = pkg.fee_status in ("confirmada_usuario", "pagada") or (
-            TipoDocumento.JUSTIFICANTE_TASA in doc_types
+        # 6. Tasa ICAEN (exenta si letra A -> SIN_PAGO_AGENTE; si > 0 € requiere pago/comprobante usuario)
+        fee_exempt = pkg.fee_amount_eur <= 0.0 or (
+            (tech.estimated_rating or "").strip().upper() == "A"
+        )
+        has_validated_receipt = any(
+            t.codigo == "TASA_ICAEN" and t.estado.value == "COMPROBANTE_VALIDADO"
+            for t in expediente.tramites_pago
+        )
+        fee_ok = (
+            fee_exempt
+            or has_validated_receipt
+            or pkg.fee_status in ("confirmada_usuario", "pagada", "exenta_sin_pago")
+            or (TipoDocumento.JUSTIFICANTE_TASA in doc_types)
         )
         if not fee_ok:
             blockers.append(
-                f"Falta confirmación explícita / justificante de tasa autonómica ICAEN ({pkg.fee_amount_eur:.2f} €)."
+                f"Trámite con pago pendiente por el usuario: falta abonar la tasa autonómica ICAEN "
+                f"({pkg.fee_amount_eur:.2f} €) y adjuntar el comprobante en el chat."
             )
 
         # 7. Límites de formato y tamaño de adjuntos para Tràmits gencat (máx. 15 MB por archivo)
+        #    Los archivos auxiliares de inventario/cálculo (.xlsx, .xls, .csv, .docx) se usan para
+        #    extracción interna y no se suben directamente a la sede ICAEN.
         max_bytes = 15 * 1024 * 1024
-        allowed_exts = {".pdf", ".xml", ".cex", ".jpg", ".jpeg", ".png", ".txt", ".json", ".zip", ".dwg"}
+        allowed_exts = {".pdf", ".xml", ".cex", ".jpg", ".jpeg", ".png", ".txt", ".json", ".zip", ".dwg", ".dxf", ".gml"}
+        auxiliary_exts = {".xlsx", ".xls", ".csv", ".docx", ".ifc", ".bc3"}
         oversized = [d.filename for d in expediente.documentos if d.size_bytes and d.size_bytes > max_bytes]
         bad_ext = [
             d.filename
             for d in expediente.documentos
-            if "." in d.filename and f".{d.filename.rsplit('.', 1)[-1].lower()}" not in allowed_exts
+            if "." in d.filename
+            and f".{d.filename.rsplit('.', 1)[-1].lower()}" not in allowed_exts
+            and f".{d.filename.rsplit('.', 1)[-1].lower()}" not in auxiliary_exts
         ]
         attachments_valid = not oversized and not bad_ext
         if oversized:
@@ -183,6 +222,18 @@ class IcaenFilingConnector(FilingConnector):
                 notes=tech.technician_name or "Pendiente de técnico",
             ),
             ChecklistItem(
+                id="icaen_acta_visita",
+                category="hitl",
+                label="Acta de visita presencial firmada por cliente y técnico (RD 390/2021, art. 6.5)",
+                required=True,
+                completed=acta_visita_firmada,
+                notes=(
+                    "Firmada y acreditada"
+                    if acta_visita_firmada
+                    else "Pendiente firma del cliente y técnico (template TPL_ACTA_VISITA)"
+                ),
+            ),
+            ChecklistItem(
                 id="icaen_xml_pdf",
                 category="casuistica",
                 label="Consistencia XML–PDF (programa reconocido)",
@@ -217,6 +268,22 @@ class IcaenFilingConnector(FilingConnector):
                 completed=attachments_valid,
                 notes="OK" if attachments_valid else "Revisar tamaño/formato",
             ),
+            ChecklistItem(
+                id="icaen_fase_cee_vinculo",
+                category="normativa",
+                label=f"Fase CEE ({tech.cee_phase}) y vigencia legal ({tech.validity_years} años · RD 390/2021)",
+                required=False,
+                completed=True,
+                notes=(
+                    "CEE de Proyecto (Ex-Ante, Art. 8) vinculado a Licencia de Obras"
+                    if tech.cee_phase == "proyecto"
+                    else (
+                        "CEE de Edificio Terminado (Ex-Post, Art. 8) vinculado a CFO y Cédula"
+                        if tech.cee_phase == "edificio_terminado"
+                        else f"CEE Existente · registro <= 1 mes desde firma · vigencia {tech.validity_years} años"
+                    )
+                ),
+            ),
         ]
 
         return FilingValidationResult(
@@ -228,6 +295,7 @@ class IcaenFilingConnector(FilingConnector):
             pdf_present=pdf_present,
             xml_pdf_consistent=xml_pdf_consistent,
             representation_verified=representation_verified,
+            acta_visita_firmada=acta_visita_firmada,
             attachments_valid=attachments_valid,
         )
 

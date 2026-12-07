@@ -132,6 +132,7 @@ def test_hitl_sign_upload_and_post_signature_tamper_guardrail(tmp_path: Path):
         collegiate_no="COAC-45821",
         inspection_date="2026-11-24",
     )
+    orch.hitl_sign_acta_visita(case_id)
     orch.hitl_confirm_fee(case_id)
 
     # 1. Subir PDF alterado post-firma -> bloqueado
@@ -238,3 +239,177 @@ def test_web_endpoints_reports_and_pades_upload(tmp_path: Path):
     updated = client.get(f"/api/cases/{case_id}").json()
     assert updated["paquete_registro"]["technician_signed"] is True
     assert updated["paquete_registro"]["signature_evidence"]["pades_valid"] is True
+
+
+def test_template_library_catalog_mapping_and_endpoints(tmp_path: Path):
+    from core.reports import default_template_library
+    from core.reports.library import TEMPLATES_DIR
+
+    # 1. Integridad del catálogo declarativo: 6 actuaciones (A-F) y todos los archivos existen
+    actuaciones = {a.codigo for a in default_template_library.list_actuaciones()}
+    assert actuaciones == {"A", "B", "C", "D", "E", "F"}
+    templates = default_template_library.list_templates()
+    assert len(templates) == 7
+    for t in templates:
+        assert (TEMPLATES_DIR / t.template_file).exists()
+        assert len(t.data_mapping) > 0
+
+    # 2. Evaluación condicional (tramita_tercero=False vs True) y ZIP dinámico
+    orch, case_id = _make_bcn_case(tmp_path)
+    exp = orch.store.get(case_id)
+    assert exp is not None
+    eval_direct = {r.template_id: r for r in default_template_library.evaluate_for_case(exp)}
+    assert eval_direct["TPL_DOSSIER_ICAEN"].applies is True
+    assert eval_direct["TPL_INFORME_CLIENTE"].applies is True
+    assert eval_direct["TPL_DECLARACION_REPRESENTACION"].applies is False
+
+    zip_direct = build_icaen_zip_package(exp)
+    with zipfile.ZipFile(io.BytesIO(zip_direct), "r") as zf:
+        assert not any(n.startswith("04_declaracion_representacion_") for n in zf.namelist())
+
+    exp.inmueble.tramita_tercero = True
+    exp.inmueble.titular_nif = "12345678A"
+    exp.inmueble.representante_autorizado = "Gestoría BCN S.L."
+    exp.inmueble.representante_nif = "B12345678"
+    orch.store.save(exp)
+
+    eval_third = {r.template_id: r for r in default_template_library.evaluate_for_case(exp)}
+    rep_eval = eval_third["TPL_DECLARACION_REPRESENTACION"]
+    assert rep_eval.applies is True
+    assert rep_eval.ready_to_render is True
+    assert rep_eval.readiness_pct == 100
+
+    zip_third = build_icaen_zip_package(exp)
+    with zipfile.ZipFile(io.BytesIO(zip_third), "r") as zf:
+        assert any(n.startswith("04_declaracion_representacion_") for n in zf.namelist())
+        manifest = json.loads(zf.read("03_manifest_expediente.json").decode("utf-8"))
+        assert len(manifest["biblioteca_templates"]) == 7
+
+    # 3. Endpoints API de biblioteca y renderizado por template_id
+    app = create_app(data_dir=tmp_path, enable_llm=False)
+    client = TestClient(app)
+
+    r_cat = client.get("/api/templates")
+    assert r_cat.status_code == 200
+    assert len(r_cat.json()["templates"]) == 7
+
+    r_case_tpls = client.get(f"/api/cases/{case_id}/templates")
+    assert r_case_tpls.status_code == 200
+    assert r_case_tpls.json()["expediente_id"] == case_id
+
+    r_rep = client.get(f"/cases/{case_id}/reports/by-template/TPL_DECLARACION_REPRESENTACION")
+    assert r_rep.status_code == 200
+    assert "Autorización y Declaración Responsable de Representación" in r_rep.text
+    assert "Gestoría BCN S.L." in r_rep.text
+
+
+def test_acta_visita_markdown_template_and_registration_precondition(tmp_path: Path):
+    from core.reports import (
+        default_template_library,
+        render_acta_visita_markdown,
+        render_template_output,
+    )
+
+    orch, case_id = _make_bcn_case(tmp_path)
+    exp = orch.store.get(case_id)
+    assert exp is not None
+    exp.inmueble.titular_nombre = "Enrique Pérez Torrecillas"
+    exp.inmueble.titular_nif = "46781234Z"
+    exp.inmueble.interviniente_calidad = "Propietario"
+    exp.inmueble.codigo_postal = "08008"
+    exp.inmueble.sistema_acs = "caldera de gas"
+    exp.inmueble.sistema_climatizacion = "bomba de calor aire-aire"
+    orch.store.save(exp)
+
+    # Validar visita técnica con todos los datos del técnico certificador
+    orch.hitl_validate_technician(
+        case_id,
+        technician_name="Marc Soler Puig",
+        collegiate_no="45821",
+        inspection_date="2026-11-25",
+        technician_nif="12345678A",
+        technician_qualification="Arquitecto Técnico",
+        technician_college="COAATTB",
+        inspection_time="10:30",
+    )
+    orch.hitl_sign_upload_pdf(case_id, "cee_firmado.pdf", _build_minimal_pades_pdf())
+    orch.hitl_confirm_fee(case_id)
+
+    # 1. SIN Acta de Visita firmada -> registro BLOQUEADO (art. 6.5 RD 390/2021)
+    ok_blocked, exp_blocked, msg_blocked = orch.hitl_submit_filing(case_id)
+    assert ok_blocked is False
+    assert exp_blocked.paquete_registro.acta_visita_firmada is False
+    assert exp_blocked.paquete_registro.ready_to_file is False
+    assert "acta de visita" in msg_blocked.lower()
+    assert any(
+        item.id == "icaen_acta_visita" and item.completed is False
+        for item in exp_blocked.paquete_registro.checklist
+    )
+
+    # 2. Verificar readiness y renderizado Markdown del template TPL_ACTA_VISITA con datos de BD
+    readiness = default_template_library.evaluate_template_for_case(exp_blocked, "TPL_ACTA_VISITA")
+    assert readiness.applies is True
+    assert readiness.ready_to_render is True
+    assert readiness.readiness_pct == 100
+    assert readiness.template_file == "acta_visita.md"
+
+    md = render_acta_visita_markdown(exp_blocked)
+    assert "# ACTA DE VISITA PREVIA A LA CERTIFICACIÓN ENERGÉTICA" in md
+    assert "art. 6.5 del Real Decreto 390/2021" in md
+    assert "1234567DF3813D0008WP" in md
+    assert "Marc Soler Puig" in md
+    assert "12345678A" in md
+    assert "Arquitecto Técnico" in md
+    assert "COAATTB" in md
+    assert "Enrique Pérez Torrecillas" in md
+    assert "46781234Z" in md
+    assert "2026-11-25" in md
+    assert "10:30" in md
+    assert "caldera de gas" in md
+    assert "bomba de calor aire-aire" in md
+    assert "Institut Català d'Energia (ICAEN)" in md
+
+    # 3. Conversión Markdown -> HTML/PDF y presencia en ZIP
+    md_bytes, md_mime, md_ext, _ = render_template_output(exp_blocked, "TPL_ACTA_VISITA", "md")
+    assert md_ext == ".md"
+    assert "text/markdown" in md_mime
+    assert b"ACTA DE VISITA PREVIA" in md_bytes
+
+    html_bytes, html_mime, html_ext, _ = render_template_output(exp_blocked, "TPL_ACTA_VISITA", "html")
+    assert html_ext == ".html"
+    assert "text/html" in html_mime
+    assert b"<h1>ACTA DE VISITA PREVIA" in html_bytes
+
+    zip_bytes = build_icaen_zip_package(exp_blocked)
+    with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as zf:
+        names = zf.namelist()
+        assert any(n.startswith("00b_acta_visita_presencial_") and n.endswith(".md") for n in names)
+
+    # 4. Acreditar Acta firmada (subida de PDF firmado) -> desbloquea registro
+    exp_signed = orch.hitl_sign_acta_visita(
+        case_id,
+        filename="acta_visita_firmada.pdf",
+        file_bytes=b"%PDF-1.7\nActa de visita firmada por cliente y tecnico\n%%EOF\n",
+    )
+    assert exp_signed.paquete_registro.acta_visita_firmada is True
+    assert exp_signed.paquete_registro.acta_visita_doc_id is not None
+    assert exp_signed.paquete_registro.ready_to_file is True
+
+    ok_submit, exp_final, _ = orch.hitl_submit_filing(case_id)
+    assert ok_submit is True
+    assert exp_final.paquete_registro.submission_reference is not None
+
+    # 5. Endpoints web para Acta de Visita (MD + HTML + POST HITL)
+    app = create_app(data_dir=tmp_path, enable_llm=False)
+    client = TestClient(app)
+
+    r_md = client.get(f"/cases/{case_id}/reports/acta-visita?format=md")
+    assert r_md.status_code == 200
+    assert "text/markdown" in r_md.headers["content-type"]
+    assert "ACTA DE VISITA PREVIA" in r_md.text
+
+    r_html = client.get(f"/cases/{case_id}/reports/by-template/TPL_ACTA_VISITA?format=html")
+    assert r_html.status_code == 200
+    assert "<h1>ACTA DE VISITA PREVIA" in r_html.text
+
+

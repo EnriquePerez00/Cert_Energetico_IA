@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Guía de Pago Tasa ICAEN — {{ expediente.id }}</title>
+  <style>
+    @page { size: A4; margin: 18mm; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; font-size: 12.5px; line-height: 1.5; padding: 20px; }
+    .container { max-width: 780px; margin: 0 auto; }
+    h1 { font-size: 18px; color: #92400e; border-bottom: 2px solid #f59e0b; padding-bottom: 6px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 14px; margin: 12px 0; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-top: 12px; }
+    .k { font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700; }
+    .v { font-size: 13px; color: #0f172a; font-weight: 600; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <span class="badge">TRÁMITE CON PAGO · EJECUTA EL USUARIO (ICAEN / ATC)</span>
+    <h1>Guía de Autoliquidación y Pago de Tasa ICAEN — {{ expediente.id }}</h1>
+    <div class="box">
+      <strong>Importante:</strong> Todo pago de tasas públicas debe ser efectuado directamente por el usuario en la pasarela oficial de la Generalitat de Catalunya (Tràmits gencat / ATC). Una vez realizado el abono, sube el justificante con el código <strong>NRC / autoliquidación</strong> en el chat del expediente.
+    </div>
+    <div class="grid">
+      <div><div class="k">Importe a abonar</div><div class="v" style="font-size:18px; color:#92400e;">{{ "%.2f"|format(pkg.fee_amount_eur) }} €</div></div>
+      <div><div class="k">Calificación CEE</div><div class="v">Letra {{ rating }} (A=exenta · B=50% bonificación)</div></div>
+      <div><div class="k">Concepto / Tarifa</div><div class="v">{{ pkg.fee_description }}</div></div>
+      <div><div class="k">Organismo</div><div class="v">{{ pkg.portal_name }}</div></div>
+      <div><div class="k">Inmueble</div><div class="v">{{ inmueble.direccion or expediente.titulo }}</div></div>
+      <div><div class="k">Referencia Catastral</div><div class="v mono">{{ inmueble.referencia_catastral or '—' }}</div></div>
+      <div><div class="k">Titular / Sujeto pasivo</div><div class="v">{{ inmueble.titular_nombre or '—' }} {% if inmueble.titular_nif %}({{ inmueble.titular_nif }}){% endif %}</div></div>
+      <div><div class="k">Estado actual del pago</div><div class="v">{{ pkg.fee_status }}</div></div>
+    </div>
+    <ol style="margin-top:16px;">
+      <li>Accede al portal oficial <strong>Tràmits gencat</strong> (Certificació d'eficiència energètica d'edificis de Catalunya).</li>
+      <li>Genera la autoliquidación con los datos precargados arriba y abona <strong>{{ "%.2f"|format(pkg.fee_amount_eur) }} €</strong> mediante tarjeta o banca electrónica (ATC).</li>
+      <li>Descarga el justificante bancario/tributario donde figure el código <strong>NRC</strong> o número de autoliquidación.</li>
+      <li>Sube el comprobante en el chat o panel de <em>Trámites CON Pago</em> para archivarlo y desbloquear el registro.</li>
+    </ol>
+  </div>
+</body>
+</html>

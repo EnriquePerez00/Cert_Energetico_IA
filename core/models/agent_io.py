@@ -6,6 +6,8 @@ from typing import Any, Optional
 from pydantic import BaseModel, Field
 
 from core.models.expediente import (
+    ActuacionModuloStatus,
+    BloqueoSecuencialStatus,
     ChecklistItem,
     Documento,
     EstadoExpediente,
@@ -13,11 +15,13 @@ from core.models.expediente import (
     HallazgoAuditoria,
     ReglaTerritorial,
     TechnicalDraft,
+    TipologiaEdificatoria,
 )
 
 
 class JurisdictionPolicyOutput(BaseModel):
     familia_detectada: FamiliaEdificacion
+    tipologia_detectada: TipologiaEdificatoria = TipologiaEdificatoria.NO_CLASIFICADA
     disparador_detectado: Optional[str] = None
     ccaa: str
     municipio: str
@@ -28,6 +32,8 @@ class JurisdictionPolicyOutput(BaseModel):
     reglas_aplicables: list[ReglaTerritorial] = Field(default_factory=list)
     alertas_municipales: list[str] = Field(default_factory=list)
     checklist_documental: list[ChecklistItem] = Field(default_factory=list)
+    modulos_actuacion: list[ActuacionModuloStatus] = Field(default_factory=list)
+    bloqueos_secuenciales: list[BloqueoSecuencialStatus] = Field(default_factory=list)
     summary: str = ""
 
 
@@ -68,3 +74,6 @@ class OrchestratorTurnOutput(BaseModel):
     next_action: str
     quick_actions: list[dict[str, str]] = Field(default_factory=list)
     agents_invoked: list[str] = Field(default_factory=list)
+    intent: Optional[str] = None
+    intent_rationale: Optional[str] = None
+    case_context: dict[str, Any] = Field(default_factory=dict)

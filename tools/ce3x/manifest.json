@@ -1,0 +1,29 @@
+{
+  "tool": "CE3X",
+  "version": "3.2",
+  "status": "vigente_miteco",
+  "source_url": "https://www.miteco.gob.es/content/dam/miteco/es/energia/eficiencia/certificacionenergetica/documentosreconocidos/procedimientoscertificacion/ce3x/CE3Xv3.2.zip",
+  "docs_url": "https://www.miteco.gob.es/es/energia/eficiencia/certificacion-energetica/documentos-reconocidos/procedimientos-certificacion-proyecto-terminados.html",
+  "installed_at": "2026-12-07T16:07:40.418501+00:00",
+  "zip_path": "tools/ce3x/bin/CE3Xv3.2.zip",
+  "zip_size_bytes": 167428410,
+  "zip_sha256": "d92bea9f25ebd60c30ef9043ffdd3339fc84065eb415b2629b8a77f948f6b9dd",
+  "installer_exe": "tools/ce3x/bin/CE3Xv3.2/setupCE3Xv3.2.exe",
+  "extracted_files": [
+    {
+      "name": "setupCE3Xv3.2.exe",
+      "relative_path": "tools/ce3x/bin/CE3Xv3.2/setupCE3Xv3.2.exe",
+      "size_bytes": 167916444,
+      "sha256": "3cb3b838c952ba517ed47a48311fb101062bf17287ac6ccabbdec71b3d27c1d7"
+    }
+  ],
+  "xsd_schema": "tools/ce3x/schemas/DatosEnergeticosDelEdificio_v2.1.xsd",
+  "runtime": {
+    "os": "Darwin",
+    "arch": "arm64",
+    "python": "3.15.2",
+    "docker_available": false,
+    "wine_available": false,
+    "recommended_engine_mode": "synthetic_cte"
+  }
+}

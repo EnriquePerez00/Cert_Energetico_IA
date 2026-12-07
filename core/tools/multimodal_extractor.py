@@ -2,19 +2,27 @@
 
 from __future__ import annotations
 
+import io
 import re
 import xml.etree.ElementTree as ET
+import zipfile
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Optional
 
 from core.llm.gemini_client import GeminiClient
-from core.models.expediente import EquipoTermico, TipoDocumento
+from core.models.expediente import CerramientoEnvolvente, EquipoTermico, TipoDocumento, ZonaTermica
+from core.tools.cad_bim_extractor import CAD_BIM_EXTENSIONS, CadBimExtractorTool
 
 
 # --- Patrones deterministas ($0) para los 4 bloques CEE de vivienda ---
 CATASTRO_RE = re.compile(r"\b([0-9A-Z]{20})\b")
 SURFACE_UTIL_RE = re.compile(
     r"(?:superficie\s*(?:útil|util)\s*(?:habitable)?|sup\.?\s*(?:útil|util)|superficie)\s*[:=]?\s*(\d{2,5}(?:[.,]\d{1,2})?)\s*(?:m2|m²)?",
+    re.IGNORECASE,
+)
+SURFACE_DWELLING_RE = re.compile(
+    r"\b(?:piso|vivienda|inmueble|local|apartamento)\s+(?:de\s+)?(\d{2,5}(?:[.,]\d{1,2})?)\s*(?:m2|m²)\b",
     re.IGNORECASE,
 )
 SURFACE_CONSTR_RE = re.compile(
@@ -43,7 +51,7 @@ DIRECCION_RE = re.compile(
     re.IGNORECASE,
 )
 ESCALERA_PISO_RE = re.compile(
-    r"\b((?:esc\.?|escalera)\s*[A-Z0-9]+\s*,?\s*)?(\d{1,2}[ºª°]\s*[A-Z0-9ºª°]{1,4}|bajos?\s*[A-Z0-9]?|[áa]tico\s*[A-Z0-9]?|entresuelo\s*[A-Z0-9]?|principal\s*[A-Z0-9]?)",
+    r"\b((?:esc\.?|escalera)\s*(?:izquierda|derecha|izq\.?|der\.?|[A-Z0-9]+)\s*,?\s*)?(\d{1,2}[ºª°]\s*[A-Z0-9ºª°]{1,4}|\d{1,2}\s*[-/]\s*\d{1,2}|bajos?\s*[A-Z0-9]?|[áa]tico\s*[A-Z0-9]?|entresuelo\s*[A-Z0-9]?|principal\s*[A-Z0-9]?)(?:\s*,?\s*(?:esc\.?|escalera)\s*(?:izquierda|derecha|izq\.?|der\.?|[A-Z0-9]+))?",
     re.IGNORECASE,
 )
 ORIENTACION_RE = re.compile(
@@ -109,6 +117,9 @@ ORIENTACION_NORMALIZE = {
 class ExtractionResult:
     extracted_fields: dict[str, Any] = field(default_factory=dict)
     equipos_detectados: list[EquipoTermico] = field(default_factory=list)
+    zonas_termicas: list[ZonaTermica] = field(default_factory=list)
+    cerramientos: list[CerramientoEnvolvente] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
     confidence: float = 0.85
     llm_called: bool = False
     suggested_doc_type: Optional[TipoDocumento] = None
@@ -126,6 +137,7 @@ class MultimodalExtractorTool:
 
     def __init__(self, llm_client: Optional[GeminiClient] = None) -> None:
         self.llm = llm_client
+        self.cad_bim_tool = CadBimExtractorTool()
 
     def parse_xml_cee(self, raw_text: str) -> dict[str, Any]:
         extracted: dict[str, Any] = {}
@@ -138,21 +150,43 @@ class MultimodalExtractorTool:
             "referenciacatastral": "referencia_catastral",
             "superficieutil": "superficie_util_m2",
             "superficiehabitable": "superficie_util_m2",
+            "superficieutilhabitable": "superficie_util_m2",
             "superficieconstruida": "superficie_construida_m2",
             "anoconstruccion": "anio_construccion",
+            "anioconstruccion": "anio_construccion",
             "direccion": "direccion",
             "municipio": "municipio",
+            "zonaclimatica": "xml_climate_zone",
+            "procedimiento": "xml_software",
             "calificacion": "xml_rating",
             "calificacionenergetica": "xml_rating",
+            "calificacionenergiaprimaria": "xml_rating",
+            "energiaprimarianorenovable": "xml_primary_energy_kwh_m2",
+            "emisionesco2": "xml_co2_kg_m2",
+            "demandacalefaccion": "xml_heating_demand_kwh_m2",
+            "demandarefrigeracion": "xml_cooling_demand_kwh_m2",
+            "fechavisita": "xml_inspection_date",
             "titular": "titular_nombre",
             "alturalibre": "altura_libre_m",
         }
+        float_keys = {
+            "superficie_util_m2",
+            "superficie_construida_m2",
+            "altura_libre_m",
+            "xml_primary_energy_kwh_m2",
+            "xml_co2_kg_m2",
+            "xml_heating_demand_kwh_m2",
+            "xml_cooling_demand_kwh_m2",
+        }
+        measures_count = 0
         for elem in root.iter():
             tag_clean = elem.tag.split("}")[-1].lower().replace("_", "")
+            if tag_clean in ("medida", "medidamejora", "medidademejora"):
+                measures_count += 1
             if tag_clean in tag_map and elem.text and elem.text.strip():
                 key = tag_map[tag_clean]
                 val: Any = elem.text.strip()
-                if key in ("superficie_util_m2", "superficie_construida_m2", "altura_libre_m"):
+                if key in float_keys:
                     try:
                         val = float(val.replace(",", "."))
                     except ValueError:
@@ -162,7 +196,11 @@ class MultimodalExtractorTool:
                         val = int(val)
                     except ValueError:
                         continue
+                elif key == "xml_rating":
+                    val = val.upper()[:1]
                 extracted[key] = val
+        if measures_count > 0:
+            extracted["xml_measures_count"] = measures_count
         return extracted
 
     def extract_from_text(
@@ -191,9 +229,21 @@ class MultimodalExtractorTool:
             extracted["motivo_solicitud"] = "alquiler"
         elif any(k in low for k in ("venta", "vender", "compraventa")):
             extracted["motivo_solicitud"] = "venta"
+        elif any(k in low for k in ("obra nueva", "nueva construcción", "nueva construccion", "promoción nueva")):
+            extracted["motivo_solicitud"] = "obra_nueva"
+        elif any(k in low for k in ("reforma mayor", "reforma integral", "rehabilitación", "rehabilitacion", "ampliación", "ampliacion", "reforma")):
+            extracted["motivo_solicitud"] = "reforma"
+        elif any(k in low for k in ("ite", "inspección técnica", "inspeccion tecnica", "iee")):
+            extracted["motivo_solicitud"] = "ite"
+        elif any(k in low for k in ("edificio público", "edificio publico", "administración pública", "ayuntamiento")):
+            extracted["motivo_solicitud"] = "edificio_publico"
+        elif any(k in low for k in ("pública concurrencia", "publica concurrencia", "local comercial")):
+            extracted["motivo_solicitud"] = "publica_concurrencia"
 
         # --- Bloque 2: Geometría y características generales ---
         if m := SURFACE_UTIL_RE.search(text):
+            extracted["superficie_util_m2"] = float(m.group(1).replace(",", "."))
+        elif m := SURFACE_DWELLING_RE.search(text):
             extracted["superficie_util_m2"] = float(m.group(1).replace(",", "."))
         if m := SURFACE_CONSTR_RE.search(text):
             extracted["superficie_construida_m2"] = float(m.group(1).replace(",", "."))
@@ -392,6 +442,49 @@ class MultimodalExtractorTool:
             source=source_label,
         )
 
+    @staticmethod
+    def _extract_xlsx_text(content_bytes: bytes) -> str:
+        """Extrae texto tabular de hojas .xlsx sin dependencias externas (zipfile + XML)."""
+        try:
+            with zipfile.ZipFile(io.BytesIO(content_bytes)) as zf:
+                names = zf.namelist()
+                shared_strings: list[str] = []
+                if "xl/sharedStrings.xml" in names:
+                    ss_root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+                    for si in ss_root:
+                        shared_strings.append("".join(si.itertext()).strip())
+
+                sheet_names = sorted(
+                    n for n in names if n.startswith("xl/worksheets/sheet") and n.endswith(".xml")
+                )
+                lines: list[str] = []
+                ns = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+                for sheet in sheet_names[:5]:
+                    root = ET.fromstring(zf.read(sheet))
+                    for row in root.findall(".//s:row", ns):
+                        cells: list[str] = []
+                        for c in row.findall("s:c", ns):
+                            c_type = c.attrib.get("t", "")
+                            if c_type == "s":
+                                v_el = c.find("s:v", ns)
+                                if v_el is not None and v_el.text and v_el.text.isdigit():
+                                    idx = int(v_el.text)
+                                    if 0 <= idx < len(shared_strings):
+                                        cells.append(shared_strings[idx])
+                            elif c_type == "inlineStr":
+                                txt = "".join(c.itertext()).strip()
+                                if txt:
+                                    cells.append(txt)
+                            else:
+                                v_el = c.find("s:v", ns)
+                                if v_el is not None and v_el.text and v_el.text.strip():
+                                    cells.append(v_el.text.strip())
+                        if cells:
+                            lines.append(" | ".join(cells))
+                return "\n".join(lines)
+        except Exception:
+            return ""
+
     def extract_document(
         self,
         filename: str,
@@ -403,32 +496,78 @@ class MultimodalExtractorTool:
         model_id: Optional[str] = None,
     ) -> ExtractionResult:
         """Ejecuta extracción híbrida: parser determinista $0 + Gemini Vision cuando corresponde."""
+        ext = Path(filename).suffix.lower()
+
+        # Ruta especializada CAD/BIM/Mediciones/GML (.ifc, .dxf, .dwg, .bc3, .gml)
+        if ext in CAD_BIM_EXTENSIONS:
+            cad_res = self.cad_bim_tool.extract(filename, content_bytes, source_label)
+            extracted = dict(cad_res.extracted_fields)
+            equipos = list(cad_res.equipos_termicos)
+            if cad_res.raw_text_summary:
+                txt_fields, txt_equipos = self.extract_from_text(
+                    cad_res.raw_text_summary, doc_type=doc_type, source_label=source_label
+                )
+                for k, v in txt_fields.items():
+                    if k not in extracted and v is not None:
+                        extracted[k] = v
+                for eq in txt_equipos:
+                    if not any(e.tipo_equipo == eq.tipo_equipo and e.marca == eq.marca for e in equipos):
+                        equipos.append(eq)
+            return ExtractionResult(
+                extracted_fields=extracted,
+                equipos_detectados=equipos,
+                zonas_termicas=cad_res.zonas_termicas,
+                cerramientos=cad_res.cerramientos,
+                notes=cad_res.notes,
+                confidence=cad_res.confidence,
+                llm_called=False,
+            )
+
+        is_image = mime_type.startswith("image/") or ext in {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
+        is_xlsx = (
+            ext == ".xlsx"
+            or mime_type == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        is_binary_non_text = is_image or ext in {".dwg", ".zip", ".xls", ".docx", ".pptx", ".7z", ".rar"}
+        is_real_binary_pdf = (mime_type == "application/pdf" or ext == ".pdf") and content_bytes.startswith(b"%PDF-")
+
         text_content = ""
-        try:
-            text_content = content_bytes.decode("utf-8", errors="ignore")
-        except Exception:
-            text_content = ""
+        if is_xlsx:
+            text_content = self._extract_xlsx_text(content_bytes)
+        elif not is_binary_non_text and not is_real_binary_pdf:
+            try:
+                text_content = content_bytes.decode("utf-8", errors="ignore")
+            except Exception:
+                text_content = ""
 
         if doc_type == TipoDocumento.XML_CEE:
             extracted = self.parse_xml_cee(text_content)
             return ExtractionResult(extracted_fields=extracted, confidence=0.96, llm_called=False)
 
-        extracted, equipos = self.extract_from_text(text_content, doc_type=doc_type, source_label=source_label)
+        if text_content:
+            extracted, equipos = self.extract_from_text(text_content, doc_type=doc_type, source_label=source_label)
+        else:
+            extracted, equipos = {}, []
+
         confidence = 0.85
         llm_called = False
         suggested_doc_type: Optional[TipoDocumento] = None
 
-        needs_vision = (
-            mime_type.startswith("image/")
+        can_send_to_llm = is_image or mime_type == "application/pdf" or ext == ".pdf" or bool(text_content)
+        needs_vision = can_send_to_llm and (
+            is_image
+            or is_xlsx
             or (mime_type == "application/pdf" and len(extracted) == 0)
             or (len(extracted) == 0 and len(equipos) == 0)
         )
 
         if self.llm is not None and self.llm.enabled and needs_vision:
+            llm_bytes = text_content.encode("utf-8") if (is_xlsx and text_content) else content_bytes
+            llm_mime = "text/plain" if (is_xlsx and text_content) else mime_type
             llm_data = self.llm.extract_document_json(
                 filename,
-                mime_type,
-                content_bytes,
+                llm_mime,
+                llm_bytes,
                 model=model_id,
                 doc_type_hint=doc_type.value,
             )

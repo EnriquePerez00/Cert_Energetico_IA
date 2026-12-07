@@ -1,0 +1,94 @@
+version: 1.0.0
+jurisdiction_focus: ES-CT-BCN
+description: 'Biblioteca oficial consolidada de reglamentos aplicables a edificación
+  residencial, reformas, licencias de obra, habitabilidad, eficiencia energética e
+  ITE en la ciudad de Barcelona (Cataluña / España). Cada documento se almacena en
+  Markdown estructurado por artículos/anexos para indexación híbrida (FTS5 + semántica).
+
+  '
+documents:
+- norm_id: ES-RD-390-2021
+  titulo: Real Decreto 390/2021, de 1 de junio, procedimiento básico para la certificación
+    de la eficiencia energética de los edificios
+  ambito: ES
+  procedimientos:
+  - eficiencia_energetica
+  organismo: Ministerio para la Transición Ecológica y el Reto Demográfico (BOE)
+  url_oficial: https://www.boe.es/buscar/act.php?id=BOE-A-2021-9176
+  fecha_consolidacion: '2021-06-02'
+  vigente: true
+  file: es_rd_390_2021.md
+  sha256: 6d5780446feb51fe60a79ee36c23c83cd749fa0f73059bad6af40ec53134f7d0
+- norm_id: ES-CT-ICAEN-CRITERIOS
+  titulo: Normativa y criterios técnicos de registro, control y tasas del ICAEN (Cataluña)
+  ambito: ES-CT
+  procedimientos:
+  - eficiencia_energetica
+  organismo: Institut Català d'Energia (ICAEN) — Generalitat de Catalunya
+  url_oficial: https://icaen.gencat.cat/ca/energia/usos_energia/edificis/certificacio/
+  fecha_consolidacion: '2025-01-15'
+  vigente: true
+  file: es_ct_icaen_criterios.md
+  sha256: 3f2cf44a7ba1fa1b0a1b4dacacda84ab0adcc6141fbc610ee9168b5d228ed3df
+- norm_id: ES-CTE-DB-HE
+  titulo: Código Técnico de la Edificación — Documento Básico HE Ahorro de Energía
+    (Foco Zona Climática C2 Barcelona)
+  ambito: ES
+  procedimientos:
+  - eficiencia_energetica
+  - licencias_obras
+  organismo: Ministerio de Vivienda y Agenda Urbana (CTE)
+  url_oficial: https://www.codigotecnico.org/DocumentosCTE/AhorroEnergia.html
+  fecha_consolidacion: '2022-06-15'
+  vigente: true
+  file: es_cte_db_he.md
+  sha256: 8d3be0d5467c8cae2e0d29215d3c6b4a1960511873c0bc4dc76555905b715e3b
+- norm_id: ES-CT-BCN-ORPIMO
+  titulo: Ordenança reguladora dels procediments d'intervenció municipal en les obres
+    (ORPIMO Barcelona)
+  ambito: ES-CT-BCN
+  procedimientos:
+  - licencias_obras
+  organismo: Ajuntament de Barcelona
+  url_oficial: https://ajuntament.barcelona.cat/informaciourbanistica/cerca/ca/
+  fecha_consolidacion: '2024-03-01'
+  vigente: true
+  file: es_ct_bcn_orpimo.md
+  sha256: d6925d243f345b188b93fb749e291fc3454207f6e4e93ca137f9d62e599c16f8
+- norm_id: ES-CT-TRLUC-LLEI16-2015
+  titulo: TRLUC (Decret Legislatiu 1/2010) y Llei 16/2015 de simplificació administrativa
+    de Catalunya
+  ambito: ES-CT
+  procedimientos:
+  - licencias_obras
+  organismo: Generalitat de Catalunya — Portal Jurídic de Catalunya
+  url_oficial: https://portaljuridic.gencat.cat/ca/document-del-pjur/?documentId=560919
+  fecha_consolidacion: '2024-01-01'
+  vigente: true
+  file: es_ct_trluc_llei16_2015.md
+  sha256: f1516143ee635203ec145abeeb466590b34105aa16bca248a7198a99ad8c7a4c
+- norm_id: ES-CT-DECRET-141-2012
+  titulo: Decret 141/2012, de 30 d'octubre, condicions mínimes d'habitabilitat dels
+    habitatges i la cèdula d'habitabilitat
+  ambito: ES-CT
+  procedimientos:
+  - cedula_habitabilidad
+  organismo: Agència de l'Habitatge de Catalunya (AHC)
+  url_oficial: https://portaljuridic.gencat.cat/ca/document-del-pjur/?documentId=621899
+  fecha_consolidacion: '2023-11-01'
+  vigente: true
+  file: es_ct_decret_141_2012.md
+  sha256: c5bd37faa0177dc1a6e1fdbc6435a3f97baec8520dd08efb6b7c12d366a084a2
+- norm_id: ES-CT-DECRET-67-2015
+  titulo: Decret 67/2015, de 5 de maig, per al foment del deure de conservació, manteniment
+    i rehabilitació dels edificis d'habitatges (ITE i Llibre de l'Edifici)
+  ambito: ES-CT
+  procedimientos:
+  - ite
+  - eficiencia_energetica
+  organismo: Agència de l'Habitatge de Catalunya (AHC)
+  url_oficial: https://portaljuridic.gencat.cat/ca/document-del-pjur/?documentId=692543
+  fecha_consolidacion: '2024-01-01'
+  vigente: true
+  file: es_ct_decret_67_2015.md
+  sha256: 37b974ac5639d63f901eea5dbc6f31f8ef81f5eb38bf7077bc206a852bced1cb

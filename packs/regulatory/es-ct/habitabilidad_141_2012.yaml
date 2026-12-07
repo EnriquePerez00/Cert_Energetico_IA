@@ -1,0 +1,29 @@
+version: "1.0.0"
+domain: "habitabilidad"
+jurisdiction_code: "ES-CT"
+norm_id: "ES-CT-DECRET-141-2012"
+name: "Parámetros Mínimos de Habitabilidad (Decret 141/2012 Catalunya)"
+
+modalidades:
+  PRIMERA_OCUPACION:
+    label: "Cédula de Primera Ocupación (Obra nueva, gran rehabilitación, división horizontal o cambio de uso)"
+    anexo: "Anexo 1"
+    vigencia_anos_obra_nueva: 25
+    vigencia_anos_rehabilitacion: 15
+    min_superficie_util_m2_ct: 36.0
+    min_superficie_util_m2_bcn_cambio_uso: 40.0
+    min_altura_libre_general_m: 2.50
+    min_altura_libre_humedos_m: 2.20
+    requires_cfo_y_lpo: true
+    source_ref: "ES-CT-DECRET-141-2012 · Art. 3, Art. 12 y Anexo 1 Ap. 3.1"
+
+  SEGUNDA_OCUPACION:
+    label: "Cédula de Segunda Ocupación (Vivienda existente / reforma no integral)"
+    anexo: "Anexo 2"
+    vigencia_anos: 15
+    min_superficie_util_m2: 20.0
+    min_superficie_util_m2_pre_1984: 15.0
+    min_altura_libre_general_m: 2.20
+    min_altura_libre_humedos_m: 2.10
+    requires_certificado_habitabilidad_visado: true
+    source_ref: "ES-CT-DECRET-141-2012 · Art. 3, Art. 12 y Anexo 2 Ap. 2"

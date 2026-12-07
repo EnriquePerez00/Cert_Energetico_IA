@@ -65,6 +65,7 @@ def test_family_a_vivienda_alquiler_barcelona_full_hitl_lifecycle(tmp_path: Path
 
     # Checkpoints HITL obligatorios
     orch.hitl_validate_technician(case.id, "Arq. Marc Soler", "COAC-45821", "2026-11-24")
+    orch.hitl_sign_acta_visita(case.id)
     orch.hitl_sign_technician(case.id, "Arq. Marc Soler")
     exp = orch.hitl_confirm_fee(case.id)
     assert exp.estado == EstadoExpediente.LISTO_PARA_REGISTRO
@@ -184,6 +185,7 @@ def test_contradicciones_documentales_y_subsanacion(tmp_path: Path):
         orch.resolve_finding(case.id, cid, "Verificado por técnico en inspección.")
 
     orch.hitl_validate_technician(case.id, "Arq. Marc Soler", "COAC-45821", "2026-11-24")
+    orch.hitl_sign_acta_visita(case.id)
     orch.hitl_sign_technician(case.id, "Arq. Marc Soler")
     orch.hitl_confirm_fee(case.id)
     ok, exp, _ = orch.hitl_submit_filing(case.id)
@@ -246,3 +248,28 @@ def test_web_split_view_htmx_endpoints(tmp_path: Path):
     r_tab = client.get(f"/cases/{case_id}/tab/normativa")
     assert r_tab.status_code == 200
     assert "Checklist de Casuística" in r_tab.text
+
+
+def test_ux_splitter_clean_chat_and_vercel_entrypoint(tmp_path: Path):
+    from api.index import app as vercel_app
+
+    assert vercel_app is not None
+
+    app = create_app(data_dir=tmp_path / "web_ux_data", enable_llm=False)
+    client = TestClient(app)
+
+    r = client.get("/")
+    assert r.status_code == 200
+    # Divisores móviles entre las 3 columnas verticales y toggle dinámico del panel derecho
+    assert 'id="resizer-left"' in r.text
+    assert 'id="resizer-right"' in r.text
+    assert 'id="toggle-right-panel-btn"' in r.text
+    assert 'aria-orientation="vertical"' in r.text
+    # Mensaje inicial limpio sin etiquetas de orquestador ni botones al pie
+    assert "Hola, ¿por dónde empezamos?" in r.text
+    assert "Orquestador Swarm" not in r.text
+    assert "CaseOrchestrator" not in r.text
+    assert "Piso en alquiler (Barcelona)" not in r.text
+    # Icono clip dentro del compositor de chat sin el botón antiguo
+    assert 'id="chat-file-input"' in r.text
+    assert "📎 Adjuntar archivos" not in r.text

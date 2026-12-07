@@ -32,7 +32,10 @@ def test_vivienda_four_blocks_guided_capture_and_tools(tmp_path: Path):
     assert exp.familia == FamiliaEdificacion.A_VIVIENDA_EXISTENTE
     assert exp.inmueble.motivo_solicitud == "venta"
     assert exp.inmueble.escalera_piso_puerta is not None
-    assert "Captación guiada" in out1.reply_markdown
+    # Respuesta única del orquestador sin peticiones duplicadas en paralelo
+    assert "Para ir avanzando, puedes facilitarme" in out1.reply_markdown
+    assert out1.reply_markdown.lower().count("referencia catastral") == 1
+    assert len([m for m in exp.mensajes if m.role == "assistant"]) == 2  # bienvenida + 1 respuesta del turno
 
     # Turno 2: Carga de documentos comodín (Recibo IBI + Plano) y sesión fotográfica de 2 minutos (4 fotos)
     ibi_bytes = (
@@ -192,8 +195,8 @@ def test_api_aggregator_tools_and_ui_four_blocks(tmp_path: Path):
 
     r_tab = client.get(f"/cases/{case_id}/tab/documentacion")
     assert r_tab.status_code == 200
-    assert "4 Bloques de Datos CEE (Vivienda)" in r_tab.text
-    assert "Sesión Fotográfica Guiada (2 min)" in r_tab.text
+    assert 'id="document-tree"' in r_tab.text
+    assert "Árbol Documental por Fase / Trámite" in r_tab.text
 
     r_docs = client.get(f"/api/cases/{case_id}/documents")
     assert r_docs.status_code == 200

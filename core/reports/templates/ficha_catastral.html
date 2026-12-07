@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ficha Catastral de Soporte — {{ expediente.id }}</title>
+  <style>
+    @page { size: A4; margin: 18mm; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; font-size: 12.5px; line-height: 1.5; padding: 20px; }
+    .container { max-width: 780px; margin: 0 auto; }
+    h1 { font-size: 18px; color: #064e3b; border-bottom: 2px solid #047857; padding-bottom: 6px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-top: 12px; }
+    .k { font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700; }
+    .v { font-size: 13px; color: #0f172a; font-weight: 500; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <span class="badge">TRÁMITE SIN PAGO · GESTIONADO POR EL AGENTE (D.G. CATASTRO)</span>
+    <h1>Ficha de Consulta Catastral — Expediente {{ expediente.id }}</h1>
+    <div class="grid">
+      <div><div class="k">Referencia Catastral</div><div class="v mono">{{ inmueble.referencia_catastral or 'Pendiente' }}</div></div>
+      <div><div class="k">Uso Principal</div><div class="v">{{ inmueble.uso_principal or 'Residencial' }}</div></div>
+      <div><div class="k">Dirección</div><div class="v">{{ inmueble.direccion or '—' }} {{ inmueble.escalera_piso_puerta or '' }}</div></div>
+      <div><div class="k">Municipio / Provincia</div><div class="v">{{ inmueble.municipio }} ({{ inmueble.codigo_postal or '—' }})</div></div>
+      <div><div class="k">Superficie Construida</div><div class="v">{{ inmueble.superficie_construida_m2 or '—' }} m²</div></div>
+      <div><div class="k">Año de Construcción</div><div class="v">{{ inmueble.anio_construccion or '—' }} ({{ inmueble.normativa_termica_aplicable or '—' }})</div></div>
+      <div><div class="k">Coordenadas Geográficas</div><div class="v mono">{{ inmueble.coordenadas_geo or '—' }}</div></div>
+      <div><div class="k">Catalogación Patrimonial</div><div class="v">{{ 'SÍ (verificar restricciones fachada)' if inmueble.catalogacion_patrimonial else 'No consta' }}</div></div>
+    </div>
+    {% if inmueble.croquis_catastral_url %}
+    <p style="margin-top:14px;"><strong>Enlace Sede Electrónica del Catastro:</strong> <span class="mono">{{ inmueble.croquis_catastral_url }}</span></p>
+    {% endif %}
+  </div>
+</body>
+</html>

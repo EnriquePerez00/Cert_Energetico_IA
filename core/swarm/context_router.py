@@ -39,6 +39,8 @@ class UserIntent(str, Enum):
     FILING_AND_REGISTRATION = "tramitacion_registro"
     PAYMENT_AND_FEES = "gestion_tasas_pagos"
     SUBSANACION_HELP = "subsanacion_incidencia"
+    CORRECTION = "correccion_dato"
+    OUT_OF_SCOPE = "fuera_de_alcance"
 
 
 class CaseContextSummary(BaseModel):
@@ -112,13 +114,22 @@ class CaseContextSummary(BaseModel):
         pkg = self.paquete_registro
         blockers_str = "; ".join(pkg.get("blocking_reasons", [])[:4]) if pkg.get("blocking_reasons") else "Ninguno"
 
+        fases_pipeline = " -> ".join(
+            f"{f.get('code', '?')}:{f.get('title', '?')} [{f.get('status', '?')}]"
+            for f in self.fases_resumen
+        ) if self.fases_resumen else "Sin fases"
+
         lines = [
             f"EXPEDIENTE ACTIVO: {self.expediente_id} — {self.titulo} (evento: {self.trigger_event}, rol: {self.persona_rol})",
             f"- Tipo / Clasificación: {self.familia_label} | Tipología: {self.tipologia_label}"
+            + (f" | Certificado: {self.tipo_certificado}" if self.tipo_certificado else "")
             + (f" | Disparador: {self.disparador}" if self.disparador else ""),
             f"- Estado global: {self.estado} ({self.progreso_pct}%) | Fase actual: {fase_str}",
+            f"- Mapa end-to-end de fases: {fases_pipeline}",
             f"- Ubicación: {self.ubicacion.get('municipio', '?')} ({self.ubicacion.get('ccaa', '?')})"
+            + (f", CP: {self.datos_inmueble_conocidos['codigo_postal']}" if self.datos_inmueble_conocidos.get("codigo_postal") else "")
             + (f", dir: {self.ubicacion['direccion']}" if self.ubicacion.get("direccion") else "")
+            + (f", unidad: {self.datos_inmueble_conocidos['escalera_piso_puerta']}" if self.datos_inmueble_conocidos.get("escalera_piso_puerta") else "")
             + (f", RC: {self.ubicacion['referencia_catastral']}" if self.ubicacion.get("referencia_catastral") else ""),
             f"- Datos conocidos del inmueble: {known_str}",
             f"- Datos faltantes / pendientes: {missing_str}",
@@ -252,6 +263,9 @@ def build_case_context(
         "motivo_solicitud",
         "uso_principal",
         "direccion",
+        "escalera_piso_puerta",
+        "codigo_postal",
+        "direccion_componentes",
         "referencia_catastral",
         "superficie_util_m2",
         "superficie_construida_m2",
@@ -468,6 +482,17 @@ _MILESTONE_UPDATE_PATTERNS = re.compile(
     r"cee\s+de\s+proyecto|ya\s+tenemos\s+(?:el|la)|hemos\s+obtenido|aprobada\s+la\s+licencia)\b",
     re.IGNORECASE,
 )
+_OUT_OF_SCOPE_PATTERNS = re.compile(
+    r"\b(?:declaraci[oó]n\s+de\s+la\s+renta|irpf|contrato\s+de\s+arras|hipoteca|divorcio|"
+    r"receta\s+de\s+cocina|chiste|tiempo\s+ma[ñn]ana|vuelos?\s+a|bolsa\s+de\s+valores|"
+    r"criptomoneda|bitcoin|traduce\s+al\s+ingl[eé]s|escribe\s+un\s+poema|multa\s+de\s+tr[aá]fico)\b",
+    re.IGNORECASE,
+)
+_DOMAIN_ANCHOR_PATTERNS = re.compile(
+    r"\b(?:cee|certificado|energ[eé]tic|catastro|icaen|ce3x|vivienda|piso|edificio|inmueble|"
+    r"alquiler|venta|reforma|obra|ite|c[eé]dula|tasa|plano|ibi|caldera|ventana|fachada)\b",
+    re.IGNORECASE,
+)
 
 FULL_PIPELINE_AGENTS = [
     "JurisdictionPolicyAgent",
@@ -561,7 +586,18 @@ class CaseIntentRouter:
                 full_pipeline=True,
             )
 
-        # 3b. Si el LLM está habilitado y hay texto conversacional, clasificar con contexto completo ANTES de regex
+        # 3b. Límites claros de dominio: detectar peticiones claramente fuera de alcance ($0, 0 agentes)
+        if text and _OUT_OF_SCOPE_PATTERNS.search(text) and not _DOMAIN_ANCHOR_PATTERNS.search(text):
+            return IntentRoutingDecision(
+                intent=UserIntent.OUT_OF_SCOPE,
+                confidence=0.95,
+                rationale="Petición fuera del catálogo de procesos y trámites edificatorios/CEE.",
+                target_agents=[],
+                full_pipeline=False,
+                focus_topic=text,
+            )
+
+        # 3c. Si el LLM está habilitado y hay texto conversacional, clasificar con contexto completo ANTES de regex
         if text and llm_client is not None and llm_client.enabled:
             llm_decision = self._classify_with_llm(context, text, llm_client)
             if llm_decision is not None:
@@ -736,7 +772,9 @@ class CaseIntentRouter:
             intent = UserIntent(intent_val)
             raw_agents = data.get("target_agents") or []
             agents = [a for a in raw_agents if a in VALID_SWARM_AGENTS]
-            if not agents:
+            if intent == UserIntent.OUT_OF_SCOPE:
+                agents = []
+            elif not agents:
                 agents = ["FilingCasuistryAgent"]
             return IntentRoutingDecision(
                 intent=intent,

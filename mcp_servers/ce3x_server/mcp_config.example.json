@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "ce3x-calc-server-stdio": {
+      "command": "/Users/I764690/Code_personal/Cert_Energetico_IA/.venv/bin/python",
+      "args": ["-m", "mcp_servers.ce3x_server", "--transport", "stdio"],
+      "env": {
+        "CEE_ENABLE_CATASTRO_API": "1",
+        "CE3X_ENGINE_MODE": "auto"
+      }
+    },
+    "ce3x-calc-server-http": {
+      "url": "http://127.0.0.1:8001/mcp"
+    }
+  }
+}

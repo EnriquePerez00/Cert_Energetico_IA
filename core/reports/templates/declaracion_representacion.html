@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Autorización de Representación — {{ expediente.id }}</title>
+  <style>
+    @page { size: A4; margin: 20mm 18mm; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; font-size: 13px; line-height: 1.6; margin: 0; padding: 24px; background: #fff; }
+    .container { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 18px; color: #064e3b; border-bottom: 2px solid #047857; padding-bottom: 8px; margin-bottom: 16px; }
+    .meta { font-size: 11px; color: #475569; margin-bottom: 18px; }
+    .box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 16px; margin: 14px 0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 42px; }
+    .sig-box { border-top: 1px solid #475569; padding-top: 8px; font-size: 11.5px; color: #334155; }
+    @media print { body { padding: 0; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Autorización y Declaración Responsable de Representación</h1>
+    <div class="meta">
+      Expediente: <strong class="mono">{{ expediente.id }}</strong> · Organismo: <strong>{{ pkg.portal_name }}</strong> · Fecha: {{ generated_at[:10] }}
+    </div>
+
+    <div class="box">
+      <strong>1. OTORGANTE (Propietario / Promotor):</strong><br/>
+      Nombre / Razón social: <strong>{{ inmueble.titular_nombre or '________________________________' }}</strong><br/>
+      NIF / NIE / CIF: <strong class="mono">{{ inmueble.titular_nif or '________________' }}</strong>
+    </div>
+
+    <div class="box">
+      <strong>2. REPRESENTANTE AUTORIZADO (Presentador telemático):</strong><br/>
+      Nombre / Razón social: <strong>{{ inmueble.representante_autorizado or '________________________________' }}</strong><br/>
+      NIF / CIF: <strong class="mono">{{ inmueble.representante_nif or '________________' }}</strong>
+    </div>
+
+    <div class="box">
+      <strong>3. INMUEBLE OBJETO DE CERTIFICACIÓN ENERGÉTICA:</strong><br/>
+      Dirección: <strong>{{ inmueble.direccion or '________________________________' }} {{ inmueble.escalera_piso_puerta or '' }}</strong><br/>
+      Municipio: <strong>{{ inmueble.municipio }} ({{ inmueble.codigo_postal or '—' }})</strong> · Actuación: <strong>{{ expediente.familia_label }}</strong><br/>
+      Referencia Catastral: <strong class="mono">{{ inmueble.referencia_catastral or '____________________' }}</strong>
+    </div>
+
+    <p>
+      Por la presente, el otorgante <strong>AUTORIZA EXPRESAMENTE</strong> al representante arriba identificado para realizar
+      en su nombre todos los trámites electrónicos relativos a la inscripción del Certificado de Eficiencia Energética (CEE)
+      ante el <strong>{{ pkg.portal_name }}</strong>, incluyendo la presentación de la solicitud, la aportación del certificado
+      técnico firmado y el archivo de cálculo, la liquidación de la tasa autonómica correspondiente, la recepción de
+      notificaciones o requerimientos de subsanación y la descarga de la etiqueta oficial de eficiencia energética.
+    </p>
+
+    <p>
+      Asimismo, el representante declara responsablemente la veracidad de la representación conferida conforme a lo dispuesto
+      en la Ley 39/2015, de 1 de octubre, del Procedimiento Administrativo Común de las Administraciones Públicas, y el
+      Real Decreto 390/2021.
+    </p>
+
+    <p style="margin-top: 20px;">En <strong>{{ inmueble.municipio }}</strong>, a <strong>{{ generated_at[:10] }}</strong>.</p>
+
+    <div class="signatures">
+      <div class="sig-box">
+        <strong>Firma del Otorgante (Titular / Promotor)</strong><br/>
+        {{ inmueble.titular_nombre or 'Titular' }}
+      </div>
+      <div class="sig-box">
+        <strong>Firma del Representante Autorizado</strong><br/>
+        {{ inmueble.representante_autorizado or 'Representante' }}
+      </div>
+    </div>
+  </div>
+</body>
+</html>

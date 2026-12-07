@@ -7,94 +7,183 @@
       CEE
     </div>
     <div>
-      <h1 class="text-sm font-semibold tracking-tight leading-none">Cert_Energetico_IA <span class="text-xs font-normal text-emerald-400">MVP v0.1</span></h1>
-      <p class="text-[11px] text-slate-400">Swarm Multi-Agente · Motor Normativo Cataluña (ICAEN) + Barcelona</p>
+      <h1 class="text-sm font-semibold tracking-tight leading-none">Asistente gestion de expedientes y permisos (CEE)</h1>
     </div>
   </div>
-  <div class="flex items-center gap-3">
-    {% if llm_enabled %}
-      <span class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700">Gemini Activo</span>
-    {% else %}
-      <span class="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Modo Determinista Local</span>
-    {% endif %}
+  <div class="flex items-center gap-2">
     <button
       type="button"
-      onclick="document.getElementById('new-case-dialog').showModal()"
-      class="text-xs font-medium bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3 py-1.5 rounded-md transition"
+      onclick="document.getElementById('user-profile-dialog').showModal()"
+      title="Ficha y configuración de usuario"
+      aria-label="Ficha y configuración de usuario"
+      class="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-700 transition flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-emerald-500"
     >
-      + Nuevo expediente
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+      </svg>
+    </button>
+    <button
+      id="toggle-right-panel-btn"
+      type="button"
+      aria-controls="right-sidebar"
+      aria-expanded="true"
+      title="Mostrar u ocultar panel de estado del expediente"
+      aria-label="Mostrar u ocultar panel de estado del expediente"
+      class="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-700 transition flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-emerald-500"
+    >
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="2.5" stroke-width="2"></rect>
+        <line x1="15" y1="4" x2="15" y2="20" stroke-width="2"></line>
+      </svg>
     </button>
   </div>
 </header>
 
-<!-- Split-View Main Container -->
-<main class="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
-  <!-- Panel Izquierdo: Explorador de Expedientes + Detalle 3 pestañas -->
-  <aside class="lg:col-span-5 xl:col-span-5 border-r border-slate-200 bg-white flex flex-col min-h-0 overflow-hidden">
-    <!-- Lista de expedientes -->
-    <div class="border-b border-slate-200 bg-slate-50/70 p-3 max-h-56 overflow-y-auto chat-scroll">
-      <div class="flex items-center justify-between mb-2">
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Explorador de Expedientes</h2>
-        <span class="text-[11px] text-slate-400">{{ cases|length }} total</span>
+<!-- Workspace de hasta 3 columnas verticales redimensionables -->
+<main id="workspace-layout" class="workspace-layout flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+  <!-- Columna 1 (Izquierda): Explorador de Expedientes (máx. 10 activos + buscador + paginación) -->
+  <aside id="left-sidebar" class="workspace-col-left bg-slate-50/70 flex flex-col min-h-0 overflow-hidden border-b lg:border-b-0 border-slate-200">
+    <div class="p-3 pb-2.5 border-b border-slate-200 bg-white shrink-0 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 truncate">Explorador de Expedientes</h2>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="case-count" class="text-[11px] text-slate-400">{{ total_active }} activos</span>
+          <button
+            type="button"
+            hx-post="/cases"
+            hx-target="#chat-panel"
+            hx-swap="outerHTML"
+            title="Crear nuevo expediente"
+            class="text-[11px] font-medium bg-emerald-500 hover:bg-emerald-600 text-slate-950 px-2 py-0.5 rounded transition"
+          >
+            + Nuevo
+          </button>
+        </div>
       </div>
-      {% include "partials/case_list.html" %}
+
+      <!-- Buscador por código de expediente -->
+      <form
+        id="case-search-form"
+        hx-get="/cases/search"
+        hx-target="#chat-panel"
+        hx-swap="outerHTML"
+        role="search"
+        aria-label="Buscar expediente por código"
+      >
+        <div class="relative flex items-center">
+          <svg
+            class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z"></path>
+          </svg>
+          <label for="case-search-input" class="visually-hidden">Código de expediente</label>
+          <input
+            id="case-search-input"
+            type="search"
+            name="q"
+            placeholder="Ej. {{ active_case.id if active_case else 'EXP-BA639C' }}"
+            autocomplete="off"
+            spellcheck="false"
+            class="w-full pl-8 pr-14 py-1.5 text-xs font-mono text-slate-800 placeholder:text-slate-400 bg-slate-50 border border-slate-300 rounded-md focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition"
+          />
+          <button
+            type="submit"
+            title="Buscar y abrir chat del expediente"
+            class="absolute right-1 px-2 py-0.5 text-[11px] font-medium text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded transition"
+          >
+            Ir
+          </button>
+        </div>
+        <div id="case-search-feedback" class="hidden mt-1.5 text-[11px]" role="status" aria-live="polite"></div>
+      </form>
     </div>
 
-    <!-- Detalle del expediente activo (3 pestañas: Fases, Documentación, Normativa/Casuística) -->
+    {% include "partials/case_list.html" %}
+  </aside>
+
+  <!-- Delimitador vertical móvil entre Columna Izquierda y Chat Central -->
+  <div
+    id="resizer-left"
+    role="separator"
+    aria-orientation="vertical"
+    aria-controls="left-sidebar center-chat"
+    aria-label="Ajustar ancho entre explorador de expedientes y chat"
+    aria-valuemin="220"
+    aria-valuemax="600"
+    aria-valuenow="300"
+    tabindex="0"
+    title="Arrastra horizontalmente para ajustar el ancho (doble clic para restaurar)"
+    class="col-resizer hidden lg:flex shrink-0"
+  >
+    <span class="col-resizer-grip" aria-hidden="true"></span>
+  </div>
+
+  <!-- Columna 2 (Central): Chat Conversacional Multimodal -->
+  <section id="center-chat" class="workspace-col-center flex-1 flex flex-col min-h-0 bg-slate-50 overflow-hidden">
+    {% include "partials/chat_panel.html" %}
+  </section>
+
+  <!-- Delimitador vertical móvil entre Chat Central y Columna Derecha (Estado del Expediente) -->
+  <div
+    id="resizer-right"
+    role="separator"
+    aria-orientation="vertical"
+    aria-controls="center-chat right-sidebar"
+    aria-label="Ajustar ancho entre chat y estado del expediente"
+    aria-valuemin="280"
+    aria-valuemax="700"
+    aria-valuenow="400"
+    tabindex="0"
+    title="Arrastra horizontalmente para ajustar el ancho (doble clic para restaurar)"
+    class="col-resizer hidden lg:flex shrink-0"
+  >
+    <span class="col-resizer-grip" aria-hidden="true"></span>
+  </div>
+
+  <!-- Columna 3 (Derecha, dinámica): Estado del Expediente (3 pestañas: Fases, Documentación, Normativa/Casuística) -->
+  <aside id="right-sidebar" class="workspace-col-right bg-white flex flex-col min-h-0 overflow-hidden border-t lg:border-t-0 border-slate-200">
     <div class="flex-1 min-h-0 overflow-y-auto chat-scroll p-4">
       {% include "partials/case_detail.html" %}
     </div>
   </aside>
-
-  <!-- Panel Principal / Derecho: Chat Conversacional Multimodal -->
-  <section class="lg:col-span-7 xl:col-span-7 flex flex-col min-h-0 bg-slate-50 overflow-hidden">
-    {% include "partials/chat_panel.html" %}
-  </section>
 </main>
 
-<!-- Diálogo nativo <dialog> para crear nuevo expediente -->
-<dialog id="new-case-dialog" class="rounded-xl p-0 shadow-2xl border border-slate-200 w-full max-w-md">
-  <form
-    hx-post="/cases"
-    hx-target="#chat-panel"
-    hx-swap="outerHTML"
-    onsubmit="document.getElementById('new-case-dialog').close()"
-    class="p-5 space-y-4 bg-white"
-  >
-    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-      <h3 class="text-sm font-semibold text-slate-900">Crear nuevo expediente CEE</h3>
-      <button type="button" onclick="document.getElementById('new-case-dialog').close()" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
-    </div>
-    <div>
-      <label class="block text-xs font-medium text-slate-700 mb-1">Nombre / Dirección del expediente</label>
-      <input type="text" name="titulo" placeholder="Ej. Carrer Provença 185, 3º 2ª" required class="w-full text-sm border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-    </div>
-    <div class="grid grid-cols-2 gap-3">
-      <div>
-        <label class="block text-xs font-medium text-slate-700 mb-1">Comunidad Autónoma</label>
-        <select name="ccaa" class="w-full text-sm border border-slate-300 rounded-md px-2.5 py-2 bg-white">
-          <option value="ES-CT" selected>Cataluña (ICAEN)</option>
-          <option value="ES-MD">Madrid (Stub extensible)</option>
-          <option value="ES-VC">C. Valenciana (Stub)</option>
-        </select>
+
+<!-- Diálogo modal Ficha de Usuario y Facturación (Configuración) -->
+<dialog id="user-profile-dialog" class="rounded-xl p-0 shadow-2xl border border-slate-200 w-full max-w-2xl">
+  <div class="p-5 bg-white">
+    <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-700">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900 leading-tight">Ficha de Usuario y Facturación</h3>
+          <p class="text-xs text-slate-500">Datos profesionales y fiscales para trámites CEE y facturación pública/privada</p>
+        </div>
       </div>
-      <div>
-        <label class="block text-xs font-medium text-slate-700 mb-1">Municipio</label>
-        <input type="text" name="municipio" value="Barcelona" class="w-full text-sm border border-slate-300 rounded-md px-3 py-2" />
-      </div>
+      <button
+        type="button"
+        onclick="document.getElementById('user-profile-dialog').close()"
+        class="text-slate-400 hover:text-slate-600 text-xl leading-none p-1 rounded transition"
+        aria-label="Cerrar modal"
+      >
+        &times;
+      </button>
     </div>
-    <div>
-      <label class="block text-xs font-medium text-slate-700 mb-1">Perfil de usuario</label>
-      <select name="persona_rol" class="w-full text-sm border border-slate-300 rounded-md px-2.5 py-2 bg-white">
-        <option value="propietario">Propietario / Arrendador / Vendedor</option>
-        <option value="gestor">Promotor / Gestor / Administrador de Fincas</option>
-        <option value="tecnico">Técnico Competente Colaborador (HITL)</option>
-      </select>
+    <div id="user-profile-content">
+      {% with profile=user_profile, saved=false %}
+        {% include "partials/user_profile_form.html" %}
+      {% endwith %}
     </div>
-    <div class="flex justify-end gap-2 pt-2">
-      <button type="button" onclick="document.getElementById('new-case-dialog').close()" class="text-xs px-3 py-2 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50">Cancelar</button>
-      <button type="submit" class="text-xs font-medium px-4 py-2 rounded-md bg-emerald-600 text-white hover:bg-emerald-700">Crear expediente</button>
-    </div>
-  </form>
+  </div>
 </dialog>
 {% endblock %}

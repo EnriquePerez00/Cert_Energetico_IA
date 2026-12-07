@@ -1,5 +1,31 @@
 # 🚀 Próximos Pasos: Hoja de Ruta
 
+## ✅ Completado Recientemente: Inteligencia Conversacional, LiteLLM Dinámico y Resolución Catastral
+
+### Mejoras implementadas y verificadas (`125/125 tests`)
+1. **Descubrimiento dinámico de modelos LiteLLM al arrancar el backend (`web/app.py`, `core/llm/model_router.py`, `core/llm/gemini_client.py`):**
+   - Al iniciar FastAPI (`create_app` + `lifespan`), se consulta automáticamente `/models` del proxy LiteLLM local y se selecciona el mejor modelo **accuracy vs cost** disponible para cada agente.
+   - Endpoints: `GET /api/model-routing` (muestra catálogo vivo + matriz activa) y `POST /api/model-routing/refresh`.
+2. **Dialogue State Tracking (DST) y contexto end-to-end (`core/swarm/context_router.py`, `core/swarm/orchestrator.py`, `core/tools/case_state_mapper.py`):**
+   - `CaseContextSummary.to_prompt_text()` ahora expone el mapa completo de las 5 fases (`F1..F5`), `tipo_certificado`, `codigo_postal`, `escalera_piso_puerta` y `direccion_componentes`.
+   - `extract_chat_facts_json()` recibe el último mensaje del asistente y hasta 2200 chars de contexto, soporta respuestas cortas a preguntas activas (ej. `"es el 97"`), inferencias implícitas de dominio cerrado (`inferred_hypotheses`) y **merge parcial** en `direccion_componentes` sin perder escalera/planta/puerta.
+3. **Resolución Catastral robusta + normalización opcional Google Maps (`connectors/admins/catastro_client.py`, `connectors/admins/google_maps_client.py`, `core/tools/catastro_enrichment.py`):**
+   - Añadidos `ConsultaVia` (descubre sigla oficial `AV`/`CL` y nombre oficial de vía en Catastro) y `Consulta_RCCOOR` (fallback por coordenadas).
+   - Expansión completa de rangos de portal (`97-101` → `97, 99, 101`), equivalencias de escalera (`izq` ↔ `I/IZ/E/1`, `der` ↔ `D/DR/2`) y conector opcional `GoogleMapsGeocodingClient` (`GOOGLE_MAPS_API_KEY`).
+
+### Matriz de Agentes y Modelos LLM Recomendados (Accuracy vs. Cost)
+
+| Agente | Modo | Modelo Principal | Escalación | Coste | Justificación |
+|---|---|---|---|---|---|
+| `CaseOrchestratorAgent` | `llm_balanced` | `gemini-3.8-flash` | `gpt-5-mini` | Low | Mejor equilibrio español/JSON/DST y latencia; escala en conflictos críticos |
+| `DocumentIntakeAgent` | `llm_multimodal` | `gemini-3.8-flash` | — | Low | XML/texto a \$0; mejor OCR/visión para placas, ventanas e IBI |
+| `TechnicalCalcAgent` | `llm_balanced` | `gpt-5-mini` | — | Low | Rigor estructurado en CE3X/CTE sin coste de modelos Pro/Opus |
+| `ConsistencyAuditorAgent` | `deterministic_first` | `gpt-5-mini` | — | Zero / Low | Cruces numéricos a \$0; `gpt-5-mini` solo en ambigüedades semánticas |
+| `JurisdictionPolicyAgent` | `deterministic_first` | `gemini-3.1-flash-lite` | — | Zero | Reglas YAML estatales/ICAEN/BCN deterministas (\$0) |
+| `FilingCasuistryAgent` | `deterministic_only` | `gemini-3.1-flash-lite` | — | Zero | Guardarraíles legales 100% deterministas (\$0); ligero solo para subsanaciones |
+
+---
+
 ## Fase 2: Data Resolver Integration
 
 ### Objetivo
@@ -159,7 +185,8 @@ Permitir variaciones regionales (tasas, plazo, campos) sin duplicar el catálogo
 | Fase | Componente | Estado | Tests | Priority |
 |------|-----------|--------|-------|----------|
 | 1 | Catálogo Central | ✅ COMPLETO | 21/21 | DONE |
-| 2 | Data Resolver | ❌ TODO | 0/? | HIGH |
+| 1b | Chat DST, LiteLLM Dinámico & Catastro/Maps | ✅ COMPLETO | 125/125 | DONE |
+| 2 | Data Resolver (Catálogo → Campos) & Best Practices Coordinador | ✅ COMPLETO | 130/130 | DONE |
 | 3 | Orchestrator Gates | ❌ TODO | 0/? | HIGH |
 | 4a | CEE_PROYECTO E2E | ❌ TODO | 0/1 | MEDIUM |
 | 4b | CEE_OBRA_TERMINADA E2E | ❌ TODO | 0/1 | MEDIUM |

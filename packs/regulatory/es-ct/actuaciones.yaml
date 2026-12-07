@@ -1,0 +1,1016 @@
+version: "1.0.0"
+jurisdiction_code: "ES-CT"
+name: "Catálogo Integral de Actuaciones Técnicas, Licencias y Legalizaciones (Foco Cataluña / Barcelona)"
+description: >
+  Ontología modular de intervenciones técnicas, licencias urbanísticas, instalaciones industriales,
+  certificaciones de habitabilidad/energía y regularización jurídica, estructurada en 12 módulos
+  independientes (MOD-01 a MOD-12), matriz de exigencia por tipología edificatoria (Ex-Ante / Ex-Post)
+  y grafo de bloqueos administrativos secuenciales.
+
+modules:
+  MOD-01:
+    code: "MOD-01"
+    title: "ESTRUCTURA Y ENVOLVENTE (Obra Mayor / Edificación / Fachadas / Cubiertas)"
+    short_title: "Estructura y Envolvente"
+    scope: "Nueva planta, ampliación, consolidación de muros/forjados, aperturas estructurales, rehabilitación de envolvente y cambios de uso."
+    competent_technicians:
+      - "Arquitecto (Proyecto / Dirección de Obra - DO)"
+      - "Arquitecto Técnico / Aparejador (Dirección de Ejecución de Obra - DEO)"
+    authorities_ct:
+      - "Ajuntament (Licencias Urbanísticas / Comunicació Prèvia)"
+      - "COAC / CAATEEB (Visado Colegial)"
+      - "Comissió de Patrimoni / Departament de Cultura (si catalogación A, B, C o BCIN/BCIL)"
+      - "Agència de Residus de Catalunya (ARC - Fianza RCD)"
+    regulations_ct:
+      - "Llei 3/2019 y Decret Legislatiu 1/2010 (TRLUC - Urbanisme Catalunya)"
+      - "LOE (Ley 38/1999 de Ordenación de la Edificación)"
+      - "CTE (Código Técnico de la Edificación: DB-SE, DB-SI, DB-SUA, DB-HE, DB-HS, DB-HR)"
+      - "Ordenança Reguladora dels Procediments d'Intervenció Municipal en les Obres (ORPIMO Barcelona)"
+    ex_ante_procedures:
+      - id: "MOD-01-EA-01"
+        title: "Proyecto Básico y de Ejecución con visado colegial"
+        phase: "EX_ANTE"
+        authority: "COAC"
+        mandatory: true
+        required_doc_types: ["proyecto_tecnico"]
+      - id: "MOD-01-EA-02"
+        title: "Solicitud de Licencia Urbanística de Obra Mayor o Comunicación Previa con Proyecto"
+        phase: "EX_ANTE"
+        authority: "Ajuntament"
+        mandatory: true
+        required_doc_types: ["licencia_obras"]
+      - id: "MOD-01-EA-03"
+        title: "Autoliquidación de Tasa Urbanística e Impuesto sobre Construcciones, Instalaciones y Obras (ICIO)"
+        phase: "EX_ANTE"
+        authority: "Ajuntament / Hisenda Municipal"
+        mandatory: true
+        required_doc_types: ["justificante_tasa"]
+      - id: "MOD-01-EA-04"
+        title: "Fianza de Gestión de Residuos de Construcción y Demolición (RCD)"
+        phase: "EX_ANTE"
+        authority: "Ajuntament / ARC"
+        mandatory: true
+        required_doc_types: ["fianza_rcd"]
+      - id: "MOD-01-EA-05"
+        title: "Dictamen de la Comisión de Patrimonio / Centro Histórico (si aplica catalogación patrimonial A, B, C o BIC/BCIN)"
+        phase: "EX_ANTE"
+        authority: "Comissió de Patrimoni"
+        mandatory: false
+        condition: "catalogacion_patrimonial"
+        required_doc_types: ["dictamen_patrimonio"]
+    ex_post_procedures:
+      - id: "MOD-01-EP-01"
+        title: "Certificado Final de Obra (CFO) suscrito por DO y DEO con visados colegiales"
+        phase: "EX_POST"
+        authority: "COAC / CAATEEB"
+        mandatory: true
+        required_doc_types: ["cfo"]
+      - id: "MOD-01-EP-02"
+        title: "Liquidación complementaria y definitiva de ICIO"
+        phase: "EX_POST"
+        authority: "Ajuntament"
+        mandatory: true
+        required_doc_types: ["justificante_tasa"]
+      - id: "MOD-01-EP-03"
+        title: "Solicitud de devolución de fianza RCD con certificado emitido por planta de reciclaje autorizada"
+        phase: "EX_POST"
+        authority: "Ajuntament / Gestor Autoritzat ARC"
+        mandatory: true
+        required_doc_types: ["certificado_rcd"]
+      - id: "MOD-01-EP-04"
+        title: "Licencia o Comunicación Previa de Primera Ocupación municipal"
+        phase: "EX_POST"
+        authority: "Ajuntament"
+        mandatory: true
+        required_doc_types: ["licencia_primera_ocupacion"]
+
+  MOD-02:
+    code: "MOD-02"
+    title: "ACONDICIONAMIENTO INTERIOR Y HABITABILIDAD (Reformas / Acabados / Distribución)"
+    short_title: "Acondicionamiento Interior y Acabados"
+    scope: "Redistribuciones no estructurales, renovación de cocinas, baños, tabiquería y acabados interiores."
+    competent_technicians:
+      - "Aparejador / Arquitecto Técnico"
+      - "Actuación directa del promotor con instaladores habilitados (según alcance)"
+    authorities_ct:
+      - "Ajuntament (Assabentat d'Obres / Comunicació Immediata o Diferida)"
+    regulations_ct:
+      - "ORPIMO Barcelona (Assabentat / Comunicació Prèvia d'Obres Menors)"
+      - "Decret 141/2012 (Condicions mínimes d'habitabilitat dels habitatges a Catalunya)"
+    ex_ante_procedures:
+      - id: "MOD-02-EA-01"
+        title: "Declaración Responsable de Obra Menor o Comunicación Inmediata (Assabentat en Cataluña/Barcelona)"
+        phase: "EX_ANTE"
+        authority: "Ajuntament"
+        mandatory: true
+        required_doc_types: ["licencia_obras"]
+      - id: "MOD-02-EA-02"
+        title: "Liquidación de tasa/ICIO de obra menor"
+        phase: "EX_ANTE"
+        authority: "Ajuntament"
+        mandatory: true
+        required_doc_types: ["justificante_tasa"]
+    ex_post_procedures:
+      - id: "MOD-02-EP-01"
+        title: "Declaración de finalización de obras menores (si la ordenanza municipal lo estipula)"
+        phase: "EX_POST"
+        authority: "Ajuntament"
+        mandatory: false
+        required_doc_types: ["cfo"]
+
+  MOD-03:
+    code: "MOD-03"
+    title: "SEGURIDAD, SALUD Y VÍA PÚBLICA (Coordinación SS / Andamios / Apertura Centro Trabajo)"
+    short_title: "Seguridad Laboral y Ocupación Urbana"
+    scope: "Implantación de obra, andamiaje, descuelgue vertical, ocupación de calzada y prevención laboral."
+    competent_technicians:
+      - "Arquitecto Técnico / Ingeniero / Arquitecto (Coordinador de Seguridad y Salud - CSS)"
+    authorities_ct:
+      - "Departament d'Empresa i Treball (Generalitat de Catalunya - Autoritat Laboral)"
+      - "Ajuntament / Guàrdia Urbana (Ocupació de Via Pública)"
+      - "CAATEEB / COAC / Col·legis d'Enginyers (Llibre d'Incidències)"
+    regulations_ct:
+      - "Real Decreto 1627/1997 (Disposiciones mínimas de seguridad y salud en las obras de construcción)"
+      - "Ordenanzas municipales de ocupación de vía pública (andamios, sacos, cubas, grúas)"
+    ex_ante_procedures:
+      - id: "MOD-03-EA-01"
+        title: "Redacción del Estudio o Estudio Básico de Seguridad y Salud (ESS/EBSS)"
+        phase: "EX_ANTE"
+        authority: "Colegio Profesional"
+        mandatory: true
+        required_doc_types: ["estudio_seguridad_salud"]
+      - id: "MOD-03-EA-02"
+        title: "Aprobación mediante acta formal del Plan de Seguridad y Salud en el Trabajo (PSST) redactado por el contratista"
+        phase: "EX_ANTE"
+        authority: "Coordinador de Seguridad y Salud (CSS)"
+        mandatory: true
+        required_doc_types: ["plan_seguridad_salud"]
+      - id: "MOD-03-EA-03"
+        title: "Comunicación telemática de Apertura de Centro de Trabajo ante la Autoridad Laboral (Departament de Treball)"
+        phase: "EX_ANTE"
+        authority: "Departament d'Empresa i Treball (Tràmits gencat)"
+        mandatory: true
+        required_doc_types: ["apertura_centro_trabajo"]
+      - id: "MOD-03-EA-04"
+        title: "Habilitación del Libro de Incidencias y Libro de Órdenes a través de los colegios profesionales"
+        phase: "EX_ANTE"
+        authority: "CAATEEB / COAC"
+        mandatory: true
+        required_doc_types: ["libro_incidencias"]
+      - id: "MOD-03-EA-05"
+        title: "Licencia municipal de Ocupación de la Vía Pública (andamios, grúa torre, plataformas elevadoras, cubas de escombros)"
+        phase: "EX_ANTE"
+        authority: "Ajuntament"
+        mandatory: false
+        required_doc_types: ["licencia_via_publica"]
+    ex_post_procedures:
+      - id: "MOD-03-EP-01"
+        title: "Acta de fin de montaje y retirada de elementos auxiliares de vía pública"
+        phase: "EX_POST"
+        authority: "Dirección Facultativa / Ajuntament"
+        mandatory: true
+        required_doc_types: ["acta_retirada_via_publica"]
+      - id: "MOD-03-EP-02"
+        title: "Devolución de avales o fianzas de reposición del pavimento/urbanización"
+        phase: "EX_POST"
+        authority: "Ajuntament"
+        mandatory: false
+        required_doc_types: ["fianza_rcd"]
+
+  MOD-04:
+    code: "MOD-04"
+    title: "INFRAESTRUCTURA ELÉCTRICA (Media Tensión / CT / Baja Tensión / IRVE / Fotovoltaica)"
+    short_title: "Infraestructura Eléctrica y Energética"
+    scope: "Centros de transformación (MT), distribución en baja tensión (BT), cargadores de VE y fotovoltaica."
+    competent_technicians:
+      - "Ingeniero Industrial / Ingeniero Técnico Industrial"
+      - "Instalador Electricista habilitado categoría especialista"
+    authorities_ct:
+      - "Direcció General d'Indústria / Energia (Canal Empresa - RITSIC)"
+      - "Organisme de Control Autoritzat (OCA / EIC)"
+      - "Distribuidora eléctrica (e-distribución / Endesa, etc.)"
+      - "RAC (Registre d'Autoconsum de Catalunya - ICAEN)"
+    regulations_ct:
+      - "REBT (Real Decreto 842/2002 - Reglamento Electrotécnico para Baja Tensión e ITC-BT-52 IRVE)"
+      - "RAT (Real Decreto 337/2014 - Reglamento sobre condiciones técnicas y garantías de seguridad en instalaciones eléctricas de alta tensión)"
+      - "Real Decreto 244/2019 (Condiciones administrativas, técnicas y económicas del autoconsumo)"
+      - "Decret 192/2023 de la Generalitat de Catalunya (Seguretat industrial i RITSIC)"
+    ex_ante_procedures:
+      - id: "MOD-04-EA-01"
+        title: "Solicitud formal de Punto de Conexión y Capacidad de Red ante la compañía distribuidora de electricidad"
+        phase: "EX_ANTE"
+        authority: "Distribuidora Eléctrica"
+        mandatory: true
+        required_doc_types: ["convenio_acometida"]
+      - id: "MOD-04-EA-02"
+        title: "Redacción y firma del Convenio de Acometida, cesión de local/suelo para Centro de Transformación y reserva de potencia"
+        phase: "EX_ANTE"
+        authority: "Distribuidora Eléctrica"
+        mandatory: false
+        required_doc_types: ["convenio_acometida"]
+      - id: "MOD-04-EA-03"
+        title: "Proyecto técnico de Media Tensión (RAT) y Proyecto de Baja Tensión (REBT) para potencias reservadas (>100 kW residencial, >50 kW oficinas/locales, garajes con ventilación forzada)"
+        phase: "EX_ANTE"
+        authority: "Colegio Ingenieros / Canal Empresa"
+        mandatory: true
+        required_doc_types: ["proyecto_tecnico"]
+      - id: "MOD-04-EA-04"
+        title: "Autorización Administrativa Previa y de Construcción ante la Dirección General de Industria/Energía (para CT o generación)"
+        phase: "EX_ANTE"
+        authority: "Direcció General d'Energia (Generalitat)"
+        mandatory: false
+        required_doc_types: ["proyecto_tecnico"]
+    ex_post_procedures:
+      - id: "MOD-04-EP-01"
+        title: "Inspección reglamentaria inicial con dictamen favorable por Organismo de Control Autorizado (OCA)"
+        phase: "EX_POST"
+        authority: "OCA / EIC Catalunya"
+        mandatory: true
+        required_doc_types: ["dictamen_oca"]
+      - id: "MOD-04-EP-02"
+        title: "Certificado Final de Dirección de Obra de las instalaciones eléctricas"
+        phase: "EX_POST"
+        authority: "Ingeniero Director de Obra"
+        mandatory: true
+        required_doc_types: ["cfo"]
+      - id: "MOD-04-EP-03"
+        title: "Tramitación telemática del Certificado de Instalación Eléctrica en Baja Tensión (CIE / Boletín) en el registro industrial (RITSIC / Canal Empresa)"
+        phase: "EX_POST"
+        authority: "RITSIC / Canal Empresa (Generalitat)"
+        mandatory: true
+        required_doc_types: ["cie_boletin_electrico"]
+      - id: "MOD-04-EP-04"
+        title: "Asignación definitiva del Código Unificado de Punto de Suministro (CUPS)"
+        phase: "EX_POST"
+        authority: "Distribuidora Eléctrica"
+        mandatory: true
+        required_doc_types: ["cie_boletin_electrico"]
+      - id: "MOD-04-EP-05"
+        title: "Inscripción en el Registro Autonómico de Autoconsumo Fotovoltaico (RAC) y tramitación de excedentes con comercializadora"
+        phase: "EX_POST"
+        authority: "RAC / ICAEN / Comercializadora"
+        mandatory: false
+        required_doc_types: ["cie_boletin_electrico"]
+
+  MOD-05:
+    code: "MOD-05"
+    title: "TELECOMUNICACIONES Y DIGITALIZACIÓN (ICT RD 346/2011 / Redes FTTH / CPD / Cableado)"
+    short_title: "Telecomunicaciones y Datos"
+    scope: "Infraestructuras comunes de telecomunicación (RTV, FTTH, telefonía), cableado estructurado Cat 6A/7/8 y CPDs."
+    competent_technicians:
+      - "Ingeniero de Telecomunicación / Ingeniero Técnico de Telecomunicación"
+      - "Empresa Instaladora de Telecomunicación registrada (Tipo A / F)"
+    authorities_ct:
+      - "Jefatura Provincial de Inspección de Telecomunicaciones (SETID - Ministerio)"
+      - "COIT / COITT (Visado o Verificación)"
+    regulations_ct:
+      - "Real Decreto 346/2011 (Reglamento regulador de las infraestructuras comunes de telecomunicaciones - ICT)"
+      - "Orden ITC/1644/2011"
+    ex_ante_procedures:
+      - id: "MOD-05-EA-01"
+        title: "Redacción del Proyecto Técnico de ICT bajo el Real Decreto 346/2011"
+        phase: "EX_ANTE"
+        authority: "Ingeniero de Telecomunicación"
+        mandatory: true
+        required_doc_types: ["proyecto_ict"]
+      - id: "MOD-05-EA-02"
+        title: "Registro y depósito telemático del Proyecto de ICT en la Jefatura Provincial de Telecomunicaciones (SETID)"
+        phase: "EX_ANTE"
+        authority: "SETID (Sede Electrónica Telecomunicaciones)"
+        mandatory: true
+        required_doc_types: ["proyecto_ict"]
+      - id: "MOD-05-EA-03"
+        title: "Solicitud de consulta de infraestructuras exteriores a los operadores de telecomunicación de red"
+        phase: "EX_ANTE"
+        authority: "Operadores de Telecomunicaciones"
+        mandatory: true
+        required_doc_types: ["proyecto_ict"]
+    ex_post_procedures:
+      - id: "MOD-05-EP-01"
+        title: "Firma del Acta de Replanteo de la ICT al inicio del tendido"
+        phase: "EX_POST"
+        authority: "Director de Obra ICT + Promotor"
+        mandatory: true
+        required_doc_types: ["protocolo_pruebas_ict"]
+      - id: "MOD-05-EP-02"
+        title: "Medición y redacción del Protocolo de Pruebas de Telecomunicaciones (reflectometría, señales RTV, BER, MER) con empresa instaladora tipo A/F"
+        phase: "EX_POST"
+        authority: "Instalador Telecom Tipo A/F"
+        mandatory: true
+        required_doc_types: ["protocolo_pruebas_ict"]
+      - id: "MOD-05-EP-03"
+        title: "Certificado de Fin de Obra de ICT visado"
+        phase: "EX_POST"
+        authority: "COIT / COITT"
+        mandatory: true
+        required_doc_types: ["cfo_ict"]
+      - id: "MOD-05-EP-04"
+        title: "Registro telemático del expediente de fin de obra y obtención de la copia sellada ante la Jefatura Provincial (indispensable para la Primera Ocupación municipal)"
+        phase: "EX_POST"
+        authority: "SETID"
+        mandatory: true
+        required_doc_types: ["cfo_ict"]
+
+  MOD-06:
+    code: "MOD-06"
+    title: "CLIMATIZACIÓN, VENTILACIÓN Y GAS (RITE >70kW / Redes Combustibles / BMS)"
+    short_title: "Climatización, Ventilación y Gas"
+    scope: "Instalaciones térmicas >70 kW (RITE), aerotermia/geotermia centralizada, redes de gas MPB/MPA, UTAs y BMS."
+    competent_technicians:
+      - "Ingeniero Industrial / Ingeniero Mecánico"
+      - "Empresa Instaladora / Mantenedora habilitada RITE y Gas"
+    authorities_ct:
+      - "Direcció General d'Indústria (RITSIC / Canal Empresa - Generalitat)"
+      - "Distribuidora de Gas (Nedgia / Redexis)"
+    regulations_ct:
+      - "RITE (Real Decreto 1027/2007 - Reglamento de Instalaciones Térmicas en los Edificios)"
+      - "Real Decreto 919/2006 (Reglamento técnico de distribución y utilización de combustibles gaseosos)"
+    ex_ante_procedures:
+      - id: "MOD-06-EA-01"
+        title: "Petición de acometida de gas a la distribuidora y reserva de caudal"
+        phase: "EX_ANTE"
+        authority: "Distribuidora de Gas"
+        mandatory: false
+        required_doc_types: ["convenio_acometida"]
+      - id: "MOD-06-EA-02"
+        title: "Proyecto de Climatización y Ventilación (RITE) y memoria de conductos/acústica exterior"
+        phase: "EX_ANTE"
+        authority: "Ingeniero Industrial / Canal Empresa"
+        mandatory: true
+        required_doc_types: ["proyecto_tecnico"]
+      - id: "MOD-06-EA-03"
+        title: "Proyecto de red interior y armario de contadores de gas (RD 919/2006)"
+        phase: "EX_ANTE"
+        authority: "Ingeniero Industrial / Distribuidora"
+        mandatory: false
+        required_doc_types: ["proyecto_tecnico"]
+    ex_post_procedures:
+      - id: "MOD-06-EP-01"
+        title: "Pruebas de presión, estanqueidad y equilibrado hidráulico/aeráulico (Protocolo de Commissioning)"
+        phase: "EX_POST"
+        authority: "Instalador RITE / Director de Obra"
+        mandatory: true
+        required_doc_types: ["certificado_rite"]
+      - id: "MOD-06-EP-02"
+        title: "Contrato de mantenimiento suscrito con mantenedor autorizado RITE"
+        phase: "EX_POST"
+        authority: "Empresa Mantenedora RITE"
+        mandatory: true
+        required_doc_types: ["contrato_mantenimiento"]
+      - id: "MOD-06-EP-03"
+        title: "Registro telemático del Certificado de la Instalación Térmica en Industria (RITSIC)"
+        phase: "EX_POST"
+        authority: "RITSIC / Canal Empresa (Generalitat)"
+        mandatory: true
+        required_doc_types: ["certificado_rite"]
+      - id: "MOD-06-EP-04"
+        title: "Certificado de instalación de gas (IRG) diligenciado ante la distribuidora para colocación de contadores"
+        phase: "EX_POST"
+        authority: "Distribuidora de Gas / RITSIC"
+        mandatory: false
+        required_doc_types: ["boletin_gas"]
+
+  MOD-07:
+    code: "MOD-07"
+    title: "AGUA, SANEAMIENTO Y PROTECCIÓN CONTRA INCENDIOS (Fontanería / Grupos Bombeo / RIPCI)"
+    short_title: "Agua, Saneamiento y Protección Contra Incendios"
+    scope: "Acometidas de abastecimiento, grupos de sobreelevación, separadores de grasas/hidrocarburos, BIEs, rociadores y bombas contra incendios."
+    competent_technicians:
+      - "Ingeniero Industrial / Aparejador / Arquitecto Técnico (según alcance de obra civil y presión)"
+      - "Empresa Instaladora de Agua y PCI habilitada"
+    authorities_ct:
+      - "Aigües de Barcelona (AB) / Compañía municipal de aguas y Clavegueram (BCASA)"
+      - "Direcció General d'Indústria (RITSIC - Instal·lacions PCI)"
+      - "Agència de Salut Pública de Catalunya (Prevenció Legionel·losi)"
+    regulations_ct:
+      - "CTE DB-HS (Salubridad: HS-4 Suministro de agua, HS-5 Evacuación de aguas)"
+      - "CTE DB-SI (Seguridad en caso de incendio) y RSCIEI"
+      - "RIPCI (Real Decreto 513/2017 - Reglamento de instalaciones de protección contra incendios)"
+      - "Real Decreto 487/2022 (Requisitos sanitarios para la prevención y el control de la legionelosis)"
+    ex_ante_procedures:
+      - id: "MOD-07-EA-01"
+        title: "Petición de viabilidad técnica de acometida, arqueta sifónica y vertido de saneamiento a la empresa municipal de aguas"
+        phase: "EX_ANTE"
+        authority: "Aigües de Barcelona / Ayuntamiento"
+        mandatory: true
+        required_doc_types: ["convenio_acometida"]
+      - id: "MOD-07-EA-02"
+        title: "Proyecto de Protección Contra Incendios (RIPCI RD 513/2017) coordinado con el DB-SI del CTE"
+        phase: "EX_ANTE"
+        authority: "Ingeniero Industrial / RITSIC"
+        mandatory: false
+        required_doc_types: ["proyecto_tecnico"]
+    ex_post_procedures:
+      - id: "MOD-07-EP-01"
+        title: "Prueba de presión y estanqueidad de las conducciones interiores"
+        phase: "EX_POST"
+        authority: "Empresa Instaladora de Agua"
+        mandatory: true
+        required_doc_types: ["boletin_agua"]
+      - id: "MOD-07-EP-02"
+        title: "Certificado de limpieza y desinfección química de aljibes y redes de consumo humano (prevención de legionelosis RD 487/2022)"
+        phase: "EX_POST"
+        authority: "Empresa Autorizada Sanidad / Salut Pública"
+        mandatory: true
+        required_doc_types: ["certificado_desinfeccion_agua"]
+      - id: "MOD-07-EP-03"
+        title: "Certificado de la empresa instaladora y acta de puesta en servicio de las instalaciones contra incendios (RIPCI)"
+        phase: "EX_POST"
+        authority: "RITSIC / Canal Empresa"
+        mandatory: false
+        required_doc_types: ["acta_pci"]
+      - id: "MOD-07-EP-04"
+        title: "Boletín de instalación de agua sellado para contratación de contadores con la compañía suministradora"
+        phase: "EX_POST"
+        authority: "RITSIC / Aigües de Barcelona"
+        mandatory: true
+        required_doc_types: ["boletin_agua"]
+
+  MOD-08:
+    code: "MOD-08"
+    title: "APARATOS ELEVADORES (Ascensores / Montacargas / Registro RAE)"
+    short_title: "Aparatos Elevadores"
+    scope: "Ascensores electromecánicos o hidráulicos, plataformas de accesibilidad y montacargas."
+    competent_technicians:
+      - "Ingeniero Industrial"
+      - "Empresa Conservadora de Ascensores habilitada"
+    authorities_ct:
+      - "Direcció General d'Indústria (Registre d'Aparells Elevadors - RAE / Canal Empresa)"
+      - "Organisme de Control Autoritzat (OCA / EIC)"
+    regulations_ct:
+      - "ITC AEM 1 (Real Decreto 355/2024 / RD 88/2013 - Instrucción Técnica Complementaria de Ascensores)"
+      - "Directiva 2014/33/UE sobre ascensores y marcado CE"
+    ex_ante_procedures:
+      - id: "MOD-08-EA-01"
+        title: "Incorporación del hueco, foso y sobre-recorrido en el proyecto arquitectónico estructural"
+        phase: "EX_ANTE"
+        authority: "Arquitecto / Proyecto Ejecución"
+        mandatory: true
+        required_doc_types: ["proyecto_tecnico"]
+      - id: "MOD-08-EA-02"
+        title: "Expediente técnico de fabricación y marcado CE de la maquinaria"
+        phase: "EX_ANTE"
+        authority: "Fabricante / Instalador Ascensor"
+        mandatory: true
+        required_doc_types: ["proyecto_tecnico"]
+    ex_post_procedures:
+      - id: "MOD-08-EP-01"
+        title: "Contrato de mantenimiento y conservación con empresa autorizada"
+        phase: "EX_POST"
+        authority: "Empresa Conservadora Autorizada"
+        mandatory: true
+        required_doc_types: ["contrato_mantenimiento"]
+      - id: "MOD-08-EP-02"
+        title: "Inspección inicial obligatoria por OCA"
+        phase: "EX_POST"
+        authority: "OCA / EIC"
+        mandatory: true
+        required_doc_types: ["dictamen_oca"]
+      - id: "MOD-08-EP-03"
+        title: "Tramitación del alta en el Registro de Aparatos Elevadores (RAE) ante la Dirección General de Industria para la obtención del número de registro preceptivo"
+        phase: "EX_POST"
+        authority: "RAE / Canal Empresa (Generalitat)"
+        mandatory: true
+        required_doc_types: ["registro_rae"]
+
+  MOD-09:
+    code: "MOD-09"
+    title: "ACTIVIDAD Y MEDIO AMBIENTE (Licencias Ambientales / Informes Previos Bomberos / Acústica)"
+    short_title: "Actividades, Acústica y Medio Ambiente"
+    scope: "Apertura de oficinas corporativas, áreas comerciales, aparcamientos comunitarios y salas de calderas."
+    competent_technicians:
+      - "Ingeniero Industrial / Ingeniero Ambiental / Arquitecto"
+      - "Entitat Acreditada de Control (EAC / ECA - Acústica y Actividades)"
+    authorities_ct:
+      - "Ajuntament / Finestreta Única Empresarial (FUE / Canal Empresa)"
+      - "Direcció General de Prevenció, Extinció d'Incendis i Salvaments (Bombers de la Generalitat) / SPEIS Barcelona"
+      - "Entitat Ambiental de Control (EAC)"
+    regulations_ct:
+      - "Llei 20/2009, del 4 de desembre, de prevenció i control ambiental de les activitats (LPCAA Catalunya)"
+      - "Llei 3/2010, del 18 de febrer, de prevenció i seguretat en matèria d'incendis en establiments, activitats, infraestructures i edificis (Catalunya)"
+      - "Llei 16/2002 de protecció contra la contaminació acústica a Catalunya y Ordenança de Medi Ambient de Barcelona"
+    ex_ante_procedures:
+      - id: "MOD-09-EA-01"
+        title: "Proyecto Técnico de Actividad y Memoria Ambiental (conforme a la Ley 20/2009 LPCAA en Cataluña)"
+        phase: "EX_ANTE"
+        authority: "Ajuntament / FUE"
+        mandatory: true
+        required_doc_types: ["proyecto_actividad"]
+      - id: "MOD-09-EA-02"
+        title: "Informe técnico preceptivo de prevención de incendios ante la Dirección General de Bomberos (Llei 3/2010)"
+        phase: "EX_ANTE"
+        authority: "Bombers de la Generalitat / SPEIS Barcelona"
+        mandatory: true
+        required_doc_types: ["informe_bomberos"]
+      - id: "MOD-09-EA-03"
+        title: "Solicitud de Licencia Ambiental o Comunicación Previa de Actividad ante la ventanilla única empresarial del Ayuntamiento"
+        phase: "EX_ANTE"
+        authority: "Ajuntament / Canal Empresa"
+        mandatory: true
+        required_doc_types: ["proyecto_actividad"]
+    ex_post_procedures:
+      - id: "MOD-09-EP-01"
+        title: "Certificación acústica in situ (ensayo de aislamiento de maquinaria y emisión a colindantes por entidad acreditada EAC)"
+        phase: "EX_POST"
+        authority: "Entitat Acreditada de Control (EAC)"
+        mandatory: true
+        required_doc_types: ["ensayo_acustico_eac"]
+      - id: "MOD-09-EP-02"
+        title: "Certificado Técnico de Conformidad de la Actividad suscrito por el director técnico"
+        phase: "EX_POST"
+        authority: "Director Técnico de la Actividad"
+        mandatory: true
+        required_doc_types: ["certificado_fin_actividad"]
+      - id: "MOD-09-EP-03"
+        title: "Acta de comprobación o inspección final municipal / EAC"
+        phase: "EX_POST"
+        authority: "Ajuntament / EAC"
+        mandatory: true
+        required_doc_types: ["certificado_fin_actividad"]
+
+  MOD-10:
+    code: "MOD-10"
+    title: "EFICIENCIA ENERGÉTICA Y HABITABILIDAD ADMINISTRATIVA (CEE / Cédulas / ITE)"
+    short_title: "Eficiencia Energética, Habitabilidad y Diagnóstico"
+    scope: "Calificación energética oficial, cédulas para habitabilidad e inspecciones técnicas periódicas."
+    competent_technicians:
+      - "Arquitecto / Arquitecto Técnico / Aparejador"
+      - "Ingeniero / Ingeniero Técnico (habilitado para CEE bajo RD 390/2021)"
+    authorities_ct:
+      - "ICAEN (Institut Català d'Energia - Tràmits gencat)"
+      - "Agència de l'Habitatge de Catalunya (AHC - Cèdules d'Habitabilitat i Certificat d'Aptitud ITE)"
+    regulations_ct:
+      - "Real Decreto 390/2021 (Procedimiento básico para la certificación de la eficiencia energética de los edificios)"
+      - "Decret 141/2012, de 30 d'octubre (Condicions mínimes d'habitabilitat dels habitatges i la cèdula d'habitabilitat a Catalunya)"
+      - "Decret 67/2015, de 5 de maig (Inspecció Tècnica dels Edificis d'habitatges - ITE i Llibre de l'Edifici a Catalunya)"
+      - "Llei 18/2007, del dret a l'habitatge de Catalunya"
+    ex_ante_procedures:
+      - id: "MOD-10-EA-01"
+        title: "Certificado de Eficiencia Energética de Proyecto (incorporado en la memoria del proyecto de ejecución y registrado en ICAEN)"
+        phase: "EX_ANTE"
+        authority: "ICAEN"
+        mandatory: true
+        required_doc_types: ["xml_cee", "pdf_cee"]
+    ex_post_procedures:
+      - id: "MOD-10-EP-01"
+        title: "Visita presencial con Acta firmada y emisión del Certificado de Eficiencia Energética de Edificio Terminado o Existente (CEE) mediante software reconocido (HULC, CE3X, CYPETHERM)"
+        phase: "EX_POST"
+        authority: "Técnico Competente Certificador"
+        mandatory: true
+        required_doc_types: ["acta_visita", "xml_cee", "pdf_cee"]
+      - id: "MOD-10-EP-02"
+        title: "Inscripción telemática en el Registro Autonómico de Certificación Energética (ICAEN en Cataluña) y descarga de la Etiqueta Oficial"
+        phase: "EX_POST"
+        authority: "ICAEN (Tràmits gencat)"
+        mandatory: true
+        required_doc_types: ["justificante_registro_icaen", "etiqueta_oficial"]
+      - id: "MOD-10-EP-03"
+        title: "Solicitud de la Cédula de Habitabilidad de Primera Ocupación, Rehabilitación o Segunda Ocupación ante la Agència de l'Habitatge de Catalunya"
+        phase: "EX_POST"
+        authority: "Agència de l'Habitatge de Catalunya (AHC)"
+        mandatory: true
+        required_doc_types: ["cedula_habitabilidad"]
+      - id: "MOD-10-EP-04"
+        title: "Redacción y entrega del Libro del Edificio a la propiedad (proyectos as-built, actas, manual de uso y mantenimiento)"
+        phase: "EX_POST"
+        authority: "Dirección Facultativa / Promotor"
+        mandatory: false
+        required_doc_types: ["libro_edificio"]
+      - id: "MOD-10-EP-05"
+        title: "En edificios existentes >45 años: redacción de la Inspección Técnica de Edificios (ITE/IEE) y tramitación del Certificado de Aptitud ante la Agència de l'Habitatge"
+        phase: "EX_POST"
+        authority: "Agència de l'Habitatge de Catalunya (AHC)"
+        mandatory: false
+        condition: "sujeto_ite"
+        required_doc_types: ["ite_informe"]
+
+  MOD-11:
+    code: "MOD-11"
+    title: "REGULARIZACIÓN LEGAL Y CATASTRAL (Obra Nueva Notarial / Modelo Catastro 900N / Registro)"
+    short_title: "Jurídico, Notarial y Catastral"
+    scope: "Asignación jurídica y tributaria de las nuevas construcciones o modificaciones sustanciales."
+    competent_technicians:
+      - "Arquitecto / Aparejador / Ingeniero en Topografía"
+      - "Notario y Registrador de la Propiedad"
+    authorities_ct:
+      - "Gerencia Regional / Territorial del Catastro de Cataluña (Dirección General del Catastro)"
+      - "Col·legi de Notaris de Catalunya"
+      - "Registre de la Propietat"
+    regulations_ct:
+      - "Ley Hipotecaria y Texto Refundido de la Ley del Catastro Inmobiliario (RD Legislativo 1/2004 - Coordinación Catastro-Registro GML INSPIRE)"
+      - "Ley 38/1999 (LOE - Garantías y Seguro Decenal de Daños)"
+      - "Llei 5/2017 / Codi Civil de Catalunya (Llibre Cinquè - Drets Reals i Propietat Horitzontal)"
+    ex_ante_procedures: []
+    ex_post_procedures:
+      - id: "MOD-11-EP-01"
+        title: "Elaboración del archivo de coordenadas georreferenciadas de la huella del edificio en formato GML INSPIRE de parcela y edificio"
+        phase: "EX_POST"
+        authority: "Técnico Competente / SEC Catastro"
+        mandatory: true
+        required_doc_types: ["gml_georreferenciado"]
+      - id: "MOD-11-EP-02"
+        title: "Certificado técnico de descripción de fincas y división horizontal"
+        phase: "EX_POST"
+        authority: "Arquitecto / Aparejador"
+        mandatory: false
+        required_doc_types: ["plano"]
+      - id: "MOD-11-EP-03"
+        title: "Otorgamiento ante notario de la Escritura de Declaración de Obra Nueva Terminada"
+        phase: "EX_POST"
+        authority: "Notaría"
+        mandatory: true
+        required_doc_types: ["escritura_nota_simple"]
+      - id: "MOD-11-EP-04"
+        title: "Presentación de la declaración catastral mediante Modelo 900N o 902N ante la Dirección General del Catastro para actualización de bases y valores"
+        phase: "EX_POST"
+        authority: "Dirección General del Catastro"
+        mandatory: true
+        required_doc_types: ["modelo_catastro_900n"]
+      - id: "MOD-11-EP-05"
+        title: "Inscripción registral en el Registro de la Propiedad (aportando CFO, Libro del Edificio, GML, CEE/Cédula y acreditación del Seguro Decenal en caso de vivienda para venta a terceros)"
+        phase: "EX_POST"
+        authority: "Registre de la Propietat"
+        mandatory: true
+        required_doc_types: ["escritura_nota_simple", "seguro_decenal"]
+
+  MOD-12:
+    code: "MOD-12"
+    title: "VIVIENDA PROTEGIDA / ADMINISTRATIVA (Calificación HPO Provisional y Definitiva)"
+    short_title: "Específico Vivienda Protegida (HPO / VPO)"
+    scope: "Promociones residenciales públicas o privadas sometidas a régimen de VPO / HPO (Habitatge amb Protecció Oficial)."
+    competent_technicians:
+      - "Arquitecto + Aparejador + Ingeniero promotor"
+      - "Técnicos supervisores de la Agència de l'Habitatge / IMHAB"
+    authorities_ct:
+      - "Agència de l'Habitatge de Catalunya (AHC)"
+      - "Institut Municipal de l'Habitatge i Rehabilitació de Barcelona (IMHAB)"
+    regulations_ct:
+      - "Llei 18/2007, del dret a l'habitatge de Catalunya (Règim d'Habitatge amb Protecció Oficial - HPO)"
+      - "Decret 75/2014, del Pla per al dret a l'habitatge de Catalunya"
+      - "Ley 9/2017 de Contratos del Sector Público (LCSP - en promociones públicas)"
+    ex_ante_procedures:
+      - id: "MOD-12-EA-01"
+        title: "Tramitación del expediente de Calificación Provisional de HPO/VPO ante la Agència de l'Habitatge justificando cuadros de superficie útil, ratios de coste de módulo y especificaciones técnicas de diseño social"
+        phase: "EX_ANTE"
+        authority: "Agència de l'Habitatge de Catalunya (AHC) / IMHAB"
+        mandatory: true
+        required_doc_types: ["calificacion_provisional_hpo"]
+    ex_post_procedures:
+      - id: "MOD-12-EP-01"
+        title: "Solicitud de Calificación Definitiva de HPO/VPO aportando CFO, liquidación de costes, actas de recepción y etiquetas energéticas ICAEN"
+        phase: "EX_POST"
+        authority: "Agència de l'Habitatge de Catalunya (AHC) / IMHAB"
+        mandatory: true
+        required_doc_types: ["calificacion_definitiva_hpo"]
+      - id: "MOD-12-EP-02"
+        title: "Inspección reglamentaria por los técnicos de la administración de vivienda previa al visado de contratos de compraventa o arrendamiento y fijación de precios máximos"
+        phase: "EX_POST"
+        authority: "Agència de l'Habitatge de Catalunya (AHC)"
+        mandatory: true
+        required_doc_types: ["calificacion_definitiva_hpo"]
+
+building_typologies:
+  VIVIENDA_UNIFAMILIAR_NUEVA:
+    code: "VIVIENDA_UNIFAMILIAR_NUEVA"
+    name: "Vivienda Individual (Unifamiliar aislada o adosada - Obra Nueva / Ampliación)"
+    legacy_cee_families: ["B"]
+    default_objeto_registral: "edificio"
+    ex_ante_modules:
+      - module: "MOD-01"
+        requirement_summary: "Licencia Obra Mayor / Tasa / ICIO / Fianza Residuos RCD."
+        mandatory: true
+      - module: "MOD-03"
+        requirement_summary: "EBSS, Aprobación PSST, Apertura Centro Trabajo."
+        mandatory: true
+      - module: "MOD-04"
+        requirement_summary: "Solicitud acometida BT y punto de conexión a distribuidora."
+        mandatory: true
+      - module: "MOD-07"
+        requirement_summary: "Consulta de viabilidad de acometida de agua y saneamiento."
+        mandatory: true
+      - module: "MOD-10"
+        requirement_summary: "CEE de Proyecto (integrado en proyecto de ejecución)."
+        mandatory: true
+    ex_post_modules:
+      - module: "MOD-01"
+        requirement_summary: "CFO colegiado (DO+DEO), Primera Ocupación municipal, devolución fianza RCD."
+        mandatory: true
+      - module: "MOD-04"
+        requirement_summary: "CIE / Boletín Eléctrico BT diligenciado en Industria (RITSIC)."
+        mandatory: true
+      - module: "MOD-07"
+        requirement_summary: "Boletín de agua y certificado de desinfección interior."
+        mandatory: true
+      - module: "MOD-10"
+        requirement_summary: "CEE Edificio Terminado registrado en ICAEN + Cédula de Habitabilidad de Primera Ocupación (AHC)."
+        mandatory: true
+      - module: "MOD-11"
+        requirement_summary: "GML georreferenciado, Modelo Catastro 900N, Escritura Obra Nueva en Notaría y Registro de la Propiedad."
+        mandatory: true
+
+  VIVIENDA_REFORMA_PISO:
+    code: "VIVIENDA_REFORMA_PISO"
+    name: "Vivienda Individual (Reforma / Piso existente en bloque)"
+    legacy_cee_families: ["A", "C"]
+    default_objeto_registral: "unidad"
+    ex_ante_modules:
+      - module: "MOD-02"
+        requirement_summary: "Comunicación Previa de Obra Menor / Assabentat municipal + Tasa/ICIO."
+        mandatory: true
+      - module: "MOD-03"
+        requirement_summary: "Ocupación de vía pública (sacos/cubas de escombros si aplica)."
+        mandatory: false
+    ex_post_modules:
+      - module: "MOD-04"
+        requirement_summary: "CIE de adaptación o aumento de potencia BT en RITSIC (si se renueva cuadro/instalación)."
+        mandatory: false
+      - module: "MOD-07"
+        requirement_summary: "Boletín de agua (si hay renovación de llaves/tomas o modificación de red)."
+        mandatory: false
+      - module: "MOD-10"
+        requirement_summary: "CEE registrado en ICAEN (para venta/alquiler o reforma) + Cédula de Habitabilidad de Segunda Ocupación (si caducó)."
+        mandatory: true
+
+  BLOQUE_VIVIENDAS_PLURIFAMILIAR:
+    code: "BLOQUE_VIVIENDAS_PLURIFAMILIAR"
+    name: "Bloque de Viviendas (Residencial Plurifamiliar / Obra Nueva o Rehabilitación Integral / ITE)"
+    legacy_cee_families: ["B", "C", "F"]
+    default_objeto_registral: "edificio"
+    ex_ante_modules:
+      - module: "MOD-01"
+        requirement_summary: "Proyecto Básico/Ejecución visado, Licencia Obra Mayor, Fianza RCD, Dictamen Patrimonio (si aplica)."
+        mandatory: true
+      - module: "MOD-03"
+        requirement_summary: "ESS, Aprobación PSST por CSS, Libros de Órdenes/Incidencias, Apertura de Centro de Trabajo, Ocupación vía pública (grúa/andamios)."
+        mandatory: true
+      - module: "MOD-04"
+        requirement_summary: "Convenio Acometida BT/MT (posible CT), Proyecto BT (>100 kW, garajes con ventilación forzada, IRVE ITC-BT-52)."
+        mandatory: true
+      - module: "MOD-05"
+        requirement_summary: "Proyecto Técnico ICT depositado ante SETID (obligatorio RD 346/2011)."
+        mandatory: true
+      - module: "MOD-06"
+        requirement_summary: "Proyecto RITE (>70 kW o aerotermia centralizada), Proyecto Acometida Gas."
+        mandatory: true
+      - module: "MOD-07"
+        requirement_summary: "Viabilidad acometidas agua y saneamiento, Proyecto RIPCI (garaje/zonas comunes)."
+        mandatory: true
+      - module: "MOD-08"
+        requirement_summary: "Expediente técnico de hueco de ascensor y marcado CE."
+        mandatory: true
+      - module: "MOD-10"
+        requirement_summary: "CEE de Proyecto registrado en ICAEN."
+        mandatory: true
+    ex_post_modules:
+      - module: "MOD-01"
+        requirement_summary: "CFO (DO + DEO), Licencia de Primera Ocupación municipal, devolución fianzas."
+        mandatory: true
+      - module: "MOD-04"
+        requirement_summary: "Inspección inicial OCA (garaje >25 plazas / piscina / iluminación exterior), CIE en RITSIC/Industria, obtención CUPS de servicios comunes y viviendas."
+        mandatory: true
+      - module: "MOD-05"
+        requirement_summary: "Acta de replanteo, Protocolo de Pruebas y CFO de ICT registrado y sellado en SETID."
+        mandatory: true
+      - module: "MOD-06"
+        requirement_summary: "Pruebas de presión, contrato mantenedor RITE, registro térmico en RITSIC/Industria."
+        mandatory: true
+      - module: "MOD-07"
+        requirement_summary: "Cloración/desinfección de aljibes (RD 487/2022), boletín de agua para batería de contadores y acta PCI."
+        mandatory: true
+      - module: "MOD-08"
+        requirement_summary: "Inspección inicial OCA y número RAE ante Industria para puesta en servicio de ascensores."
+        mandatory: true
+      - module: "MOD-10"
+        requirement_summary: "Registro CEE Edificio Terminado en ICAEN (Etiqueta Oficial), Cédulas de Habitabilidad por vivienda, entrega Libro del Edificio (e ITE si >45 años)."
+        mandatory: true
+      - module: "MOD-11"
+        requirement_summary: "División horizontal notarial, GML, Seguro Decenal, Modelo Catastro 900N, Registro de la Propiedad."
+        mandatory: true
+
+  EDIFICIO_OFICINAS_TERCIARIO:
+    code: "EDIFICIO_OFICINAS_TERCIARIO"
+    name: "Edificio de Oficinas / Local Terciario (Uso Administrativo, Comercial o Pública Concurrencia)"
+    legacy_cee_families: ["D", "E"]
+    default_objeto_registral: "edificio"
+    ex_ante_modules:
+      - module: "MOD-01"
+        requirement_summary: "Licencia Obra Mayor (o cambio de uso), autoliquidación ICIO/Tasas y Fianza RCD."
+        mandatory: true
+      - module: "MOD-03"
+        requirement_summary: "ESS, Aprobación PSST, Apertura Centro Trabajo, Ocupación vía pública."
+        mandatory: true
+      - module: "MOD-04"
+        requirement_summary: "Proyecto Media Tensión / CT dedicado, Proyecto BT (>50 kW / pública concurrencia), preinstalación cargadores VE."
+        mandatory: true
+      - module: "MOD-05"
+        requirement_summary: "Redes de datos/CPD, cableado estructurado Cat 6A/7/8, infraestructura de telecomunicaciones."
+        mandatory: true
+      - module: "MOD-06"
+        requirement_summary: "Proyecto RITE centralizado (UTAs, filtración IDA, enfriadoras/VRF), BMS de control."
+        mandatory: true
+      - module: "MOD-07"
+        requirement_summary: "Proyecto RIPCI completo (rociadores automáticos, BIEs, grupos diésel contra incendios)."
+        mandatory: true
+      - module: "MOD-08"
+        requirement_summary: "Ascensores de alta velocidad y montacargas."
+        mandatory: true
+      - module: "MOD-09"
+        requirement_summary: "Proyecto Técnico de Actividad Ambiental (Llei 20/2009), informe previo preceptivo de Bomberos (Llei 3/2010)."
+        mandatory: true
+      - module: "MOD-10"
+        requirement_summary: "CEE de Proyecto (Terciario)."
+        mandatory: true
+    ex_post_modules:
+      - module: "MOD-01"
+        requirement_summary: "CFO integral, Primera Ocupación municipal."
+        mandatory: true
+      - module: "MOD-04"
+        requirement_summary: "Dictamen favorable OCA (Media y Baja Tensión), registro CIE en RITSIC/Industria, CUPS de alta potencia."
+        mandatory: true
+      - module: "MOD-05"
+        requirement_summary: "Certificación de canales de fibra y cobre en rack de servidores / SETID."
+        mandatory: true
+      - module: "MOD-06"
+        requirement_summary: "Protocolo de Commissioning (caudales IDA, BMS), contrato mantenedor y registro RITE en Industria."
+        mandatory: true
+      - module: "MOD-07"
+        requirement_summary: "Certificado de pruebas hidráulicas y timbrado de red de rociadores y BIEs, desinfección legionela (RD 487/2022)."
+        mandatory: true
+      - module: "MOD-08"
+        requirement_summary: "Inspección OCA y Registro RAE de ascensores ante Industria."
+        mandatory: true
+      - module: "MOD-09"
+        requirement_summary: "Ensayo acústico EAC in situ, Certificado de Fin de Actividad, Licencia/Comunicación de Apertura municipal."
+        mandatory: true
+      - module: "MOD-10"
+        requirement_summary: "Registro CEE en ICAEN (con obligación de exhibición pública >250/>500 m²), Libro del Edificio."
+        mandatory: true
+      - module: "MOD-11"
+        requirement_summary: "Alteración catastral Modelo 900N, adecuación registral."
+        mandatory: true
+
+  VIVIENDA_PUBLICA_HPO:
+    code: "VIVIENDA_PUBLICA_HPO"
+    name: "Vivienda Pública / Protegida (Promoción HPO / VPO)"
+    legacy_cee_families: ["B", "D"]
+    default_objeto_registral: "edificio"
+    inherits_from: "BLOQUE_VIVIENDAS_PLURIFAMILIAR"
+    ex_ante_modules:
+      - module: "MOD-01"
+        requirement_summary: "Proyecto Básico/Ejecución supervisado por administración, Licencia Obra Mayor, Fianza RCD."
+        mandatory: true
+      - module: "MOD-03"
+        requirement_summary: "ESS, Aprobación PSST, Libros de Órdenes/Incidencias, Apertura Centro Trabajo, Ocupación vía pública."
+        mandatory: true
+      - module: "MOD-04"
+        requirement_summary: "Convenio Acometida BT/MT, Proyecto BT (>100 kW, garajes, IRVE ITC-BT-52)."
+        mandatory: true
+      - module: "MOD-05"
+        requirement_summary: "Proyecto Técnico ICT depositado ante SETID (RD 346/2011)."
+        mandatory: true
+      - module: "MOD-06"
+        requirement_summary: "Proyecto RITE (>70 kW / aerotermia colectiva), Proyecto Gas."
+        mandatory: true
+      - module: "MOD-07"
+        requirement_summary: "Viabilidad acometidas agua y saneamiento, Proyecto RIPCI."
+        mandatory: true
+      - module: "MOD-08"
+        requirement_summary: "Expediente técnico de ascensores accesibles."
+        mandatory: true
+      - module: "MOD-10"
+        requirement_summary: "CEE de Proyecto registrado en ICAEN."
+        mandatory: true
+      - module: "MOD-12"
+        requirement_summary: "Tramitación de Calificación Provisional de HPO ante la Agència de l'Habitatge (AHC / IMHAB), supervisión de cuadros de superficie útil, ratios de módulo y pliegos LCSP."
+        mandatory: true
+    ex_post_modules:
+      - module: "MOD-01"
+        requirement_summary: "CFO (DO + DEO), Licencia de Primera Ocupación municipal, devolución fianzas."
+        mandatory: true
+      - module: "MOD-04"
+        requirement_summary: "Inspección inicial OCA, CIE en RITSIC/Industria, obtención CUPS de servicios comunes y viviendas."
+        mandatory: true
+      - module: "MOD-05"
+        requirement_summary: "Acta de replanteo, Protocolo de Pruebas y CFO de ICT registrado en SETID."
+        mandatory: true
+      - module: "MOD-06"
+        requirement_summary: "Pruebas de presión, contrato mantenedor, registro RITSIC/Industria."
+        mandatory: true
+      - module: "MOD-07"
+        requirement_summary: "Cloración/desinfección aljibes (RD 487/2022), boletín de agua para batería de contadores."
+        mandatory: true
+      - module: "MOD-08"
+        requirement_summary: "Inspección OCA y número RAE para puesta en servicio de ascensores."
+        mandatory: true
+      - module: "MOD-10"
+        requirement_summary: "Registro CEE en ICAEN (etiqueta), Cédulas de Habitabilidad por vivienda, entrega Libro del Edificio."
+        mandatory: true
+      - module: "MOD-11"
+        requirement_summary: "División horizontal notarial, Seguro Decenal, Modelo Catastro 900N, Registro de la Propiedad."
+        mandatory: true
+      - module: "MOD-12"
+        requirement_summary: "Inspección oficial de la Agència de l'Habitatge y expedición de la Calificación Definitiva de HPO, fijación de precios máximos de venta/alquiler y visado de contratos."
+        mandatory: true
+
+critical_dependencies:
+  - id: "BLK-01-OBRA-CIVIL"
+    title: "Bloqueo de Inicio Material de Obra Civil"
+    description: >
+      La Licencia de Obra Mayor (MOD-01) no puede iniciarse materialmente sin la aprobación formal
+      del Plan de Seguridad y Salud (MOD-03), la Apertura del Centro de Trabajo ante el Departament de Treball
+      y el depósito telemático previo del Proyecto de ICT (MOD-05) ante la SETID (en plurifamiliar).
+    target_module: "MOD-01"
+    target_phase: "EX_ANTE"
+    gate_action: "inicio_material_obra_mayor"
+    applies_to_typologies:
+      - "VIVIENDA_UNIFAMILIAR_NUEVA"
+      - "BLOQUE_VIVIENDAS_PLURIFAMILIAR"
+      - "EDIFICIO_OFICINAS_TERCIARIO"
+      - "VIVIENDA_PUBLICA_HPO"
+    required_prerequisites:
+      - module: "MOD-03"
+        phase: "EX_ANTE"
+        procedure_ids: ["MOD-03-EA-02", "MOD-03-EA-03"]
+        reason: "Aprobación del Plan de Seguridad (PSST) y Apertura del Centro de Trabajo"
+      - module: "MOD-05"
+        phase: "EX_ANTE"
+        procedure_ids: ["MOD-05-EA-02"]
+        only_for_typologies: ["BLOQUE_VIVIENDAS_PLURIFAMILIAR", "VIVIENDA_PUBLICA_HPO"]
+        reason: "Depósito previo del Proyecto de ICT ante la Jefatura de Telecomunicaciones (SETID)"
+
+  - id: "BLK-02-TELECOM-PRIMERA-OCUPACION"
+    title: "Bloqueo de Telecomunicaciones sobre Primera Ocupación"
+    description: >
+      Los ayuntamientos deniegan sistemáticamente la Licencia/Comunicación de Primera Ocupación (MOD-01 Ex-Post)
+      si no se aporta la copia sellada por la SETID del CFO y Protocolo de Pruebas de ICT (MOD-05 Ex-Post)
+      junto con el Certificado Final de Obra (MOD-01).
+    target_module: "MOD-01"
+    target_phase: "EX_POST"
+    gate_action: "licencia_primera_ocupacion"
+    applies_to_typologies:
+      - "BLOQUE_VIVIENDAS_PLURIFAMILIAR"
+      - "EDIFICIO_OFICINAS_TERCIARIO"
+      - "VIVIENDA_PUBLICA_HPO"
+    required_prerequisites:
+      - module: "MOD-01"
+        phase: "EX_POST"
+        procedure_ids: ["MOD-01-EP-01"]
+        reason: "Certificado Final de Obra (CFO) visado por DO y DEO"
+      - module: "MOD-05"
+        phase: "EX_POST"
+        procedure_ids: ["MOD-05-EP-02", "MOD-05-EP-04"]
+        reason: "Copia sellada por SETID del CFO y Protocolo de Pruebas de ICT"
+
+  - id: "BLK-03-INDUSTRIAL-SUMINISTROS"
+    title: "Bloqueo Industrial sobre Contratación de Suministros Definitivos"
+    description: >
+      Las comercializadoras y distribuidoras no dan de alta contadores definitivos de electricidad (CUPS),
+      gas o agua sin los boletines y certificados registrados telemáticamente en Industria / RITSIC
+      (MOD-04, MOD-06) y los certificados sanitarios de desinfección de depósitos/redes (MOD-07 RD 487/2022).
+    target_module: "MOD-04"
+    target_phase: "EX_POST"
+    gate_action: "alta_suministros_definitivos"
+    applies_to_typologies:
+      - "VIVIENDA_UNIFAMILIAR_NUEVA"
+      - "BLOQUE_VIVIENDAS_PLURIFAMILIAR"
+      - "EDIFICIO_OFICINAS_TERCIARIO"
+      - "VIVIENDA_PUBLICA_HPO"
+    required_prerequisites:
+      - module: "MOD-04"
+        phase: "EX_POST"
+        procedure_ids: ["MOD-04-EP-01", "MOD-04-EP-03"]
+        reason: "Dictamen OCA (si aplica) y CIE/Boletín Eléctrico BT registrado en RITSIC"
+      - module: "MOD-06"
+        phase: "EX_POST"
+        procedure_ids: ["MOD-06-EP-03"]
+        only_for_typologies: ["BLOQUE_VIVIENDAS_PLURIFAMILIAR", "EDIFICIO_OFICINAS_TERCIARIO", "VIVIENDA_PUBLICA_HPO"]
+        reason: "Certificado de Instalación Térmica (RITE) / Gas registrado en RITSIC"
+      - module: "MOD-07"
+        phase: "EX_POST"
+        procedure_ids: ["MOD-07-EP-02", "MOD-07-EP-04"]
+        reason: "Certificado sanitario de limpieza/desinfección (RD 487/2022) y Boletín de Agua sellado"
+
+  - id: "BLK-04-HABITABILIDAD-VENTAS"
+    title: "Bloqueo de Habitabilidad, Comercialización y Escrituración (Ventas/Alquiler)"
+    description: >
+      No se pueden otorgar escrituras de compraventa ni arrendar legalmente las viviendas en Cataluña
+      sin la Cédula de Habitabilidad vigente (MOD-10 AHC), la Etiqueta Oficial de Eficiencia Energética
+      registrada en el ICAEN (MOD-10) y, en vivienda pública, la Calificación Definitiva de HPO (MOD-12).
+    target_module: "MOD-11"
+    target_phase: "EX_POST"
+    gate_action: "comercializacion_compraventa_alquiler"
+    applies_to_typologies:
+      - "VIVIENDA_UNIFAMILIAR_NUEVA"
+      - "VIVIENDA_REFORMA_PISO"
+      - "BLOQUE_VIVIENDAS_PLURIFAMILIAR"
+      - "VIVIENDA_PUBLICA_HPO"
+    required_prerequisites:
+      - module: "MOD-10"
+        phase: "EX_POST"
+        procedure_ids: ["MOD-10-EP-02", "MOD-10-EP-03"]
+        reason: "Etiqueta Oficial CEE registrada en ICAEN y Cédula de Habitabilidad vigente (Decret 141/2012)"
+      - module: "MOD-12"
+        phase: "EX_POST"
+        procedure_ids: ["MOD-12-EP-01"]
+        only_for_typologies: ["VIVIENDA_PUBLICA_HPO"]
+        reason: "Calificación Definitiva de HPO emitida por la Agència de l'Habitatge"

@@ -1,5 +1,110 @@
 {
   "$defs": {
+    "ActuacionModuloStatus": {
+      "description": "Estado de un módulo de actuación técnica (MOD-01..MOD-12) dentro del expediente.",
+      "properties": {
+        "module_code": {
+          "description": "MOD-01 a MOD-12",
+          "title": "Module Code",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "short_title": {
+          "default": "",
+          "title": "Short Title",
+          "type": "string"
+        },
+        "phase": {
+          "$ref": "#/$defs/FaseTemporalActuacion",
+          "default": "AMBAS"
+        },
+        "mandatory": {
+          "default": true,
+          "title": "Mandatory",
+          "type": "boolean"
+        },
+        "ex_ante_summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ex Ante Summary"
+        },
+        "ex_post_summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ex Post Summary"
+        },
+        "ex_ante_status": {
+          "default": "pendiente",
+          "description": "no_aplica | pendiente | en_curso | completado | bloqueado",
+          "title": "Ex Ante Status",
+          "type": "string"
+        },
+        "ex_post_status": {
+          "default": "pendiente",
+          "description": "no_aplica | pendiente | en_curso | completado | bloqueado",
+          "title": "Ex Post Status",
+          "type": "string"
+        },
+        "competent_technicians": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Competent Technicians",
+          "type": "array"
+        },
+        "authorities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Authorities",
+          "type": "array"
+        },
+        "regulations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Regulations",
+          "type": "array"
+        },
+        "completed_procedures": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Completed Procedures",
+          "type": "array"
+        },
+        "pending_procedures": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Pending Procedures",
+          "type": "array"
+        }
+      },
+      "required": [
+        "module_code",
+        "title"
+      ],
+      "title": "ActuacionModuloStatus",
+      "type": "object"
+    },
     "AgentTraceEvent": {
       "properties": {
         "id": {
@@ -34,6 +139,64 @@
         "summary"
       ],
       "title": "AgentTraceEvent",
+      "type": "object"
+    },
+    "BloqueoSecuencialStatus": {
+      "description": "Estado de evaluación de uno de los 4 bloqueos críticos entre subprocesos técnicos.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "target_module": {
+          "title": "Target Module",
+          "type": "string"
+        },
+        "target_phase": {
+          "title": "Target Phase",
+          "type": "string"
+        },
+        "gate_action": {
+          "title": "Gate Action",
+          "type": "string"
+        },
+        "blocked": {
+          "default": true,
+          "title": "Blocked",
+          "type": "boolean"
+        },
+        "missing_prerequisites": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Prerequisites",
+          "type": "array"
+        },
+        "satisfied_prerequisites": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Satisfied Prerequisites",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "target_module",
+        "target_phase",
+        "gate_action"
+      ],
+      "title": "BloqueoSecuencialStatus",
       "type": "object"
     },
     "ChatMessage": {
@@ -345,6 +508,18 @@
       "title": "EstadoFase",
       "type": "string"
     },
+    "EstadoTramitePago": {
+      "enum": [
+        "NO_APLICA_EXENTO",
+        "PENDIENTE_PROPUESTA",
+        "PROPUESTO_CHAT",
+        "ESPERANDO_COMPROBANTE",
+        "COMPROBANTE_VALIDADO",
+        "COMPROBANTE_RECHAZADO"
+      ],
+      "title": "EstadoTramitePago",
+      "type": "string"
+    },
     "EstadoValidacionDoc": {
       "enum": [
         "Válido",
@@ -366,6 +541,15 @@
         "UNCLASSIFIED"
       ],
       "title": "FamiliaEdificacion",
+      "type": "string"
+    },
+    "FaseTemporalActuacion": {
+      "enum": [
+        "EX_ANTE",
+        "EX_POST",
+        "AMBAS"
+      ],
+      "title": "FaseTemporalActuacion",
       "type": "string"
     },
     "FaseTramite": {
@@ -1013,6 +1197,50 @@
           "title": "Sujeto Ite",
           "type": "boolean"
         },
+        "regimen_hpo": {
+          "default": false,
+          "description": "True si la promoción está sujeta a VPO / HPO (MOD-12)",
+          "title": "Regimen Hpo",
+          "type": "boolean"
+        },
+        "ocupacion_via_publica": {
+          "default": false,
+          "description": "True si requiere andamios, grúa o cubas en vía pública (MOD-03)",
+          "title": "Ocupacion Via Publica",
+          "type": "boolean"
+        },
+        "tiene_ascensor": {
+          "default": false,
+          "description": "True si incluye instalación o puesta en servicio de ascensor (MOD-08)",
+          "title": "Tiene Ascensor",
+          "type": "boolean"
+        },
+        "potencia_termica_kw": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Potencia térmica total estimada (RITE >70 kW dispara MOD-06)",
+          "title": "Potencia Termica Kw"
+        },
+        "potencia_electrica_kw": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Potencia eléctrica prevista (BT >100kW residencial o >50kW terciario)",
+          "title": "Potencia Electrica Kw"
+        },
         "campos_provenance": {
           "additionalProperties": {
             "$ref": "#/$defs/ProvenanceValue"
@@ -1023,6 +1251,14 @@
       },
       "title": "InmuebleData",
       "type": "object"
+    },
+    "ModoGestionTramite": {
+      "enum": [
+        "SIN_PAGO_AGENTE",
+        "CON_PAGO_USUARIO"
+      ],
+      "title": "ModoGestionTramite",
+      "type": "string"
     },
     "ProvenanceValue": {
       "description": "Dato estructurado con origen, fecha, confianza y estado de validación.",
@@ -1482,10 +1718,213 @@
         "licencia_obras",
         "cedula_habitabilidad",
         "certificado_amianto",
+        "proyecto_tecnico",
+        "cfo",
+        "fianza_rcd",
+        "certificado_rcd",
+        "dictamen_patrimonio",
+        "licencia_primera_ocupacion",
+        "estudio_seguridad_salud",
+        "plan_seguridad_salud",
+        "apertura_centro_trabajo",
+        "libro_incidencias",
+        "licencia_via_publica",
+        "acta_retirada_via_publica",
+        "convenio_acometida",
+        "dictamen_oca",
+        "cie_boletin_electrico",
+        "proyecto_ict",
+        "protocolo_pruebas_ict",
+        "cfo_ict",
+        "certificado_rite",
+        "contrato_mantenimiento",
+        "boletin_gas",
+        "boletin_agua",
+        "certificado_desinfeccion_agua",
+        "acta_pci",
+        "registro_rae",
+        "proyecto_actividad",
+        "informe_bomberos",
+        "ensayo_acustico_eac",
+        "certificado_fin_actividad",
+        "libro_edificio",
+        "gml_georreferenciado",
+        "modelo_catastro_900n",
+        "seguro_decenal",
+        "calificacion_provisional_hpo",
+        "calificacion_definitiva_hpo",
         "otro"
       ],
       "title": "TipoDocumento",
       "type": "string"
+    },
+    "TipologiaEdificatoria": {
+      "description": "Matriz de tipología edificatoria integral (foco Cataluña).",
+      "enum": [
+        "VIVIENDA_UNIFAMILIAR_NUEVA",
+        "VIVIENDA_REFORMA_PISO",
+        "BLOQUE_VIVIENDAS_PLURIFAMILIAR",
+        "EDIFICIO_OFICINAS_TERCIARIO",
+        "VIVIENDA_PUBLICA_HPO",
+        "UNCLASSIFIED"
+      ],
+      "title": "TipologiaEdificatoria",
+      "type": "string"
+    },
+    "TramitePago": {
+      "description": "Trámite administrativo con tasa/pago que debe ejecutar el usuario y acreditar con comprobante.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "codigo": {
+          "description": "TASA_ICAEN | NOTA_SIMPLE_REGISTRADORES | TASA_CEDULA_AHC | TASA_ITE_AHC",
+          "title": "Codigo",
+          "type": "string"
+        },
+        "administracion": {
+          "title": "Administracion",
+          "type": "string"
+        },
+        "concepto": {
+          "title": "Concepto",
+          "type": "string"
+        },
+        "modo_gestion": {
+          "$ref": "#/$defs/ModoGestionTramite",
+          "default": "CON_PAGO_USUARIO"
+        },
+        "importe_eur": {
+          "default": 0.0,
+          "title": "Importe Eur",
+          "type": "number"
+        },
+        "exento": {
+          "default": false,
+          "title": "Exento",
+          "type": "boolean"
+        },
+        "motivo_exencion_bonificacion": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Motivo Exencion Bonificacion"
+        },
+        "portal_pago_url": {
+          "default": "",
+          "title": "Portal Pago Url",
+          "type": "string"
+        },
+        "template_guia_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Template Guia Id"
+        },
+        "estado": {
+          "$ref": "#/$defs/EstadoTramitePago",
+          "default": "PENDIENTE_PROPUESTA"
+        },
+        "referencia_pago_nrc": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Referencia Pago Nrc"
+        },
+        "importe_acreditado_eur": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Importe Acreditado Eur"
+        },
+        "comprobante_doc_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comprobante Doc Id"
+        },
+        "comprobante_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comprobante Sha256"
+        },
+        "validacion_notas": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Validacion Notas",
+          "type": "array"
+        },
+        "propuesto_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Propuesto At"
+        },
+        "confirmado_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confirmado At"
+        }
+      },
+      "required": [
+        "codigo",
+        "administracion",
+        "concepto"
+      ],
+      "title": "TramitePago",
+      "type": "object"
     }
   },
   "description": "Modelo canónico único del expediente CEE (schemas/expediente.v1.json).",
@@ -1514,6 +1953,10 @@
       "$ref": "#/$defs/FamiliaEdificacion",
       "default": "UNCLASSIFIED"
     },
+    "tipologia_edificatoria": {
+      "$ref": "#/$defs/TipologiaEdificatoria",
+      "default": "UNCLASSIFIED"
+    },
     "disparador": {
       "anyOf": [
         {
@@ -1538,6 +1981,20 @@
         "$ref": "#/$defs/FaseTramite"
       },
       "title": "Fases",
+      "type": "array"
+    },
+    "modulos_actuacion": {
+      "items": {
+        "$ref": "#/$defs/ActuacionModuloStatus"
+      },
+      "title": "Modulos Actuacion",
+      "type": "array"
+    },
+    "bloqueos_secuenciales": {
+      "items": {
+        "$ref": "#/$defs/BloqueoSecuencialStatus"
+      },
+      "title": "Bloqueos Secuenciales",
       "type": "array"
     },
     "documentos": {
@@ -1573,6 +2030,13 @@
     },
     "paquete_registro": {
       "$ref": "#/$defs/FilingPackage"
+    },
+    "tramites_pago": {
+      "items": {
+        "$ref": "#/$defs/TramitePago"
+      },
+      "title": "Tramites Pago",
+      "type": "array"
     },
     "next_action": {
       "default": "Indica la dirección, tipo de inmueble y motivo del certificado (venta, alquiler, obra nueva, reforma, ITE o uso público).",

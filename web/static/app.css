@@ -1,11 +1,15 @@
-/* Estilos ligeros para la interfaz Split-View de Cert_Energetico_IA */
+/* Estilos para la interfaz de hasta 3 columnas redimensionables de Cert_Energetico_IA */
 :root {
   color-scheme: light;
+  --left-col-width: 300px;
+  --right-col-width: 400px;
 }
 
 .chat-scroll {
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
 }
 
 .htmx-indicator {
@@ -17,7 +21,172 @@
   display: inline-flex;
 }
 
+/* Mostrar el indicador de procesamiento en el chat como burbuja (flex) */
+#swarm-spinner.htmx-indicator {
+  display: none;
+}
+
+.htmx-request #swarm-spinner.htmx-indicator {
+  display: flex;
+}
+
+/* Animación de los 3 puntos escalonada (efecto "typing") */
+.typing-dots {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.typing-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: #10b981;
+  animation: typing-bounce 1.2s infinite ease-in-out;
+  opacity: 0.4;
+}
+
+.typing-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.typing-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes typing-bounce {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-5px);
+    opacity: 1;
+  }
+}
+
+
+/* Deshabilitar botón de enviar y mostrarlo en gris durante procesamiento */
+.htmx-request .chat-submit-btn,
+.htmx-request.chat-submit-btn,
+.chat-submit-btn:disabled,
+.chat-submit-btn[aria-disabled="true"] {
+  background-color: #94a3b8 !important;
+  color: #f1f5f9 !important;
+  cursor: not-allowed !important;
+  pointer-events: none !important;
+  opacity: 0.75;
+  box-shadow: none !important;
+}
+
 dialog::backdrop {
   background: rgba(15, 23, 42, 0.45);
   backdrop-filter: blur(2px);
+}
+
+/* Estado activo del botón toggle de la 3ª columna derecha */
+#toggle-right-panel-btn[aria-expanded="true"] {
+  background-color: #1e293b;
+  color: #34d399;
+  border-color: #10b981;
+  box-shadow: 0 0 0 1px #10b981;
+}
+
+#toggle-right-panel-btn {
+  pointer-events: auto;
+}
+
+/* Layout de 3 columnas verticales con redimensionamiento horizontal en escritorio */
+.workspace-col-center {
+  min-inline-size: 0;
+}
+
+@media (min-width: 1024px) {
+  .workspace-col-left {
+    flex: 0 0 var(--left-col-width);
+    min-inline-size: 220px;
+  }
+
+  .workspace-col-center {
+    flex: 1 1 0%;
+    min-inline-size: 320px;
+  }
+
+  .workspace-col-right {
+    flex: 0 0 var(--right-col-width);
+    min-inline-size: 280px;
+  }
+}
+
+/* Ocultar dinámicamente la 3ª columna y su divisor cuando está colapsada */
+.workspace-col-right.is-collapsed,
+.col-resizer.is-collapsed {
+  display: none !important;
+}
+
+/* Divisores verticales entre columnas (arrastre horizontal izq/der) */
+.col-resizer {
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  inline-size: 8px;
+  cursor: col-resize;
+  background-color: #f8fafc;
+  border-inline-start: 1px solid #e2e8f0;
+  border-inline-end: 1px solid #e2e8f0;
+  touch-action: none;
+  user-select: none;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.col-resizer:hover,
+.col-resizer.is-active {
+  background-color: #ecfdf5;
+  border-color: #6ee7b7;
+}
+
+.col-resizer:focus-visible {
+  outline: 2px solid #059669;
+  outline-offset: -2px;
+}
+
+.col-resizer-grip {
+  inline-size: 3px;
+  block-size: 40px;
+  border-radius: 9999px;
+  background-color: #cbd5e1;
+  transition: background-color 150ms ease, block-size 150ms ease;
+}
+
+.col-resizer:hover .col-resizer-grip,
+.col-resizer.is-active .col-resizer-grip {
+  background-color: #10b981;
+  block-size: 56px;
+}
+
+body.is-resizing-horizontal,
+body.is-resizing-horizontal * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+/* Utilidad accesible (mantiene el input file y labels SR-only en el árbol de accesibilidad) */
+.visually-hidden {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+/* Indicador de foco visible para el botón clip asociado al input file */
+.visually-hidden:focus-visible + .chat-attach-btn {
+  outline: 2px solid #059669;
+  outline-offset: 2px;
+  background-color: #ecfdf5;
+  color: #047857;
 }

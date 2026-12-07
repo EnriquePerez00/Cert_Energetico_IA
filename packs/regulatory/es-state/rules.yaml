@@ -7,11 +7,11 @@ rating_g_validity_years: 5
 
 rules:
   - id: "ES-RD390-VISITA"
-    title: "Visita presencial obligatoria del técnico competente"
-    description: "Conforme al RD 390/2021, el técnico certificador debe realizar al menos una visita presencial al inmueble con una antelación máxima de 3 meses antes de la emisión del certificado."
+    title: "Visita presencial obligatoria y Acta firmada (RD 390/2021, art. 6.5)"
+    description: "Conforme al art. 6.5 del RD 390/2021, el técnico certificador debe realizar al menos una visita presencial al inmueble con una antelación máxima de 3 meses antes de la emisión del certificado y obtener el Acta de Visita Presencial firmada por el cliente/representante y el técnico antes de solicitar el registro."
     mandatory: true
     category: "tecnico"
-    applies_to_families: ["A", "C", "D", "E", "F"]
+    applies_to_families: ["A", "B", "C", "D", "E", "F"]
 
   - id: "ES-RD390-XML-PDF"
     title: "Generación de archivo XML y PDF con programa reconocido"

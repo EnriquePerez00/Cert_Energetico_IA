@@ -1,0 +1,24 @@
+# Imagen opcional para ejecutar el binario oficial de CE3X v3.2 en modo headless (Linux x86_64 + Wine)
+# Construir tras ejecutar `python scripts/install_ce3x.py`:
+#   docker build --platform linux/amd64 -f tools/ce3x/Dockerfile.wine -t cert-energetico-ce3x:3.2 .
+FROM --platform=linux/amd64 ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV WINEARCH=win32
+ENV WINEPREFIX=/opt/ce3x/wineprefix
+ENV DISPLAY=:99
+
+RUN dpkg --add-architecture i386 \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+       wine32 wine64 xvfb ca-certificates python3 python3-pip \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt/ce3x
+COPY tools/ce3x/bin/ /opt/ce3x/bin/
+
+RUN mkdir -p /opt/ce3x/work /opt/ce3x/output
+
+# Punto de entrada preparado para recibir un proyecto .cex montado en /opt/ce3x/work
+ENTRYPOINT ["xvfb-run", "-a"]
+CMD ["wine", "--version"]

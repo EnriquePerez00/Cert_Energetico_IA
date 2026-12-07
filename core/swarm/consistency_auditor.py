@@ -16,7 +16,9 @@ from core.models.expediente import (
     TipoDocumento,
 )
 from core.policy.loader import PolicyPackLoader
+from core.storage.knowledge_graph import KnowledgeGraphStore
 from core.swarm.base import BaseAgent
+from core.tools.regulatory_library import RegulatoryLibraryTool
 
 
 CATASTRO_EXACT_RE = re.compile(r"^[0-9A-Z]{20}$")
@@ -29,9 +31,13 @@ class ConsistencyAuditorAgent(BaseAgent):
         self,
         policy_loader: Optional[PolicyPackLoader] = None,
         model_router: Optional[ModelRouter] = None,
+        kg_store: Optional[KnowledgeGraphStore] = None,
+        regulatory_tool: Optional[RegulatoryLibraryTool] = None,
     ) -> None:
         super().__init__(model_router=model_router)
         self.loader = policy_loader or PolicyPackLoader()
+        self.kg = kg_store
+        self.regulatory_tool = regulatory_tool
 
     def _add_or_keep(
         self,
@@ -44,6 +50,7 @@ class ConsistencyAuditorAgent(BaseAgent):
         description: str,
         field_path: Optional[str] = None,
         sources: Optional[list[str]] = None,
+        normative_ref: Optional[str] = None,
     ) -> None:
         if key_id in existing_resolved:
             new_list.append(existing_resolved[key_id])
@@ -56,6 +63,7 @@ class ConsistencyAuditorAgent(BaseAgent):
                 title=title,
                 description=description,
                 field_path=field_path,
+                normative_ref=normative_ref,
                 sources_involved=sources or [],
                 status="abierto",
             )
@@ -155,29 +163,34 @@ class ConsistencyAuditorAgent(BaseAgent):
                     sources=[f"superficie_construida_m2={sup_constr}", f"superficie_util_m2={sup_util}"],
                 )
 
-        # 1c. Cruce de dirección entre IBI, Catastro y chat
+        # 1c. Cruce de dirección entre IBI, Catastro y chat (ignorar si ambos valores son corrección del usuario en chat)
         addr_prov = expediente.inmueble.campos_provenance.get("direccion")
         if addr_prov and addr_prov.previous_values:
-            current_norm = re.sub(r"[^a-z0-9]", "", str(addr_prov.value or "").lower())
-            prev_val = addr_prov.previous_values[-1].get("value") or addr_prov.previous_values[-1].get("proposed_value")
-            prev_norm = re.sub(r"[^a-z0-9]", "", str(prev_val or "").lower())
-            if current_norm and prev_norm and current_norm not in prev_norm and prev_norm not in current_norm:
-                question = (
-                    f"La dirección difiere entre fuentes ('{prev_val}' vs '{addr_prov.value}'). "
-                    "¿Cuál es la dirección exacta (con escalera/piso/puerta)?"
-                )
-                expediente.inmueble.mark_field_needs_confirmation("direccion", question)
-                self._add_or_keep(
-                    existing_resolved,
-                    findings,
-                    key_id="AUD-ADDR-MISMATCH",
-                    severity=SeveridadHallazgo.ADVERTENCIA,
-                    category="administrativo",
-                    title="Diferencia de dirección entre fuentes (requiere confirmación)",
-                    description=question,
-                    field_path="inmueble.direccion",
-                    sources=[str(prev_val), str(addr_prov.value)],
-                )
+            last_prev = addr_prov.previous_values[-1]
+            curr_src = (addr_prov.source or "").lower()
+            prev_src = str(last_prev.get("source") or "").lower()
+            both_from_chat = curr_src.startswith("chat") and prev_src.startswith("chat")
+            if not both_from_chat:
+                current_norm = re.sub(r"[^a-z0-9]", "", str(addr_prov.value or "").lower())
+                prev_val = last_prev.get("value") or last_prev.get("proposed_value")
+                prev_norm = re.sub(r"[^a-z0-9]", "", str(prev_val or "").lower())
+                if current_norm and prev_norm and current_norm not in prev_norm and prev_norm not in current_norm:
+                    question = (
+                        f"La dirección difiere entre fuentes ('{prev_val}' vs '{addr_prov.value}'). "
+                        "¿Cuál es la dirección exacta (con escalera/piso/puerta)?"
+                    )
+                    expediente.inmueble.mark_field_needs_confirmation("direccion", question)
+                    self._add_or_keep(
+                        existing_resolved,
+                        findings,
+                        key_id="AUD-ADDR-MISMATCH",
+                        severity=SeveridadHallazgo.ADVERTENCIA,
+                        category="administrativo",
+                        title="Diferencia de dirección entre fuentes (requiere confirmación)",
+                        description=question,
+                        field_path="inmueble.direccion",
+                        sources=[str(prev_val), str(addr_prov.value)],
+                    )
 
         # 2. Incompatibilidad entre año de construcción y sistema constructivo
         anio = expediente.inmueble.anio_construccion
@@ -237,6 +250,7 @@ class ConsistencyAuditorAgent(BaseAgent):
                 ),
                 field_path="inmueble.referencia_catastral",
                 sources=["inmueble.referencia_catastral"],
+                normative_ref="ES-CT-ICAEN-CRITERIOS · Art. 2",
             )
 
         # 4. Consistencia XML vs PDF del CEE (calificación, referencia catastral, titular)
@@ -344,6 +358,219 @@ class ConsistencyAuditorAgent(BaseAgent):
                 category="completitud",
                 title="Faltan campos obligatorios para la familia detectada",
                 description=f"Pendientes de aportar o extraer: {', '.join(missing_fields)}.",
+            )
+
+        # 7. Auditoría de dependencias secuenciales del Knowledge Graph (MOD-01 a MOD-12)
+        if self.kg is not None:
+            self.kg.evaluate_expediente_knowledge_graph(expediente)
+
+        present_types = {d.doc_type for d in expediente.documentos}
+        # Si el usuario pretende tramitar Licencia de Primera Ocupación (LPO) sin CFO o sin copia sellada SETID ICT en plurifamiliar
+        if TipoDocumento.LICENCIA_PRIMERA_OCUPACION in present_types:
+            for blk in expediente.bloqueos_secuenciales:
+                if blk.id == "BLK-02-TELECOM-PRIMERA-OCUPACION" and blk.blocked:
+                    self._add_or_keep(
+                        existing_resolved,
+                        findings,
+                        key_id="AUD-KG-BLK-02-ICT-LPO",
+                        severity=SeveridadHallazgo.CRITICO,
+                        category="knowledge_graph",
+                        title="Bloqueo de Telecomunicaciones sobre Primera Ocupación (MOD-05 -> MOD-01)",
+                        description=(
+                            f"{blk.description} Requisitos pendientes: {'; '.join(blk.missing_prerequisites)}."
+                        ),
+                        sources=["KnowledgeGraph:BLK-02-TELECOM-PRIMERA-OCUPACION"],
+                    )
+        # Si es promoción HPO (MOD-12) y aún no consta Calificación Provisional o Definitiva
+        if expediente.inmueble.regimen_hpo and not (
+            TipoDocumento.CALIFICACION_PROVISIONAL_HPO in present_types
+            or TipoDocumento.CALIFICACION_DEFINITIVA_HPO in present_types
+        ):
+            self._add_or_keep(
+                existing_resolved,
+                findings,
+                key_id="AUD-KG-MOD12-HPO",
+                severity=SeveridadHallazgo.ADVERTENCIA,
+                category="knowledge_graph",
+                title="Promoción sujeta a HPO/VPO (MOD-12): pendiente expediente de Calificación ante Agència de l'Habitatge",
+                description=(
+                    "Se ha detectado régimen de Vivienda Protegida (HPO). Es obligatorio tramitar la Calificación "
+                    "Provisional (Ex-Ante) y Definitiva (Ex-Post) ante la Agència de l'Habitatge de Catalunya / IMHAB."
+                ),
+                sources=["KnowledgeGraph:MOD-12"],
+            )
+
+        # 8. Auditoría normativa paramétrica vía RegulatoryLibraryTool (RD 390/2021, CTE DB-HE, Decret 141/2012, ORPIMO)
+        if self.regulatory_tool is not None and expediente.familia != FamiliaEdificacion.NO_CLASIFICADA:
+            sev_map = {
+                "critico": SeveridadHallazgo.CRITICO,
+                "advertencia": SeveridadHallazgo.ADVERTENCIA,
+                "info": SeveridadHallazgo.INFO,
+            }
+            # 8a. Eficiencia Energética (RD 390/2021 + CTE DB-HE Zona C2 + ICAEN)
+            ee_res = self.regulatory_tool.check_thresholds(
+                "eficiencia_energetica",
+                {
+                    "familia": expediente.familia.value,
+                    "cee_phase": expediente.borrador_tecnico.cee_phase,
+                    "software_target": expediente.borrador_tecnico.software_target,
+                    "estimated_rating": expediente.borrador_tecnico.estimated_rating,
+                    "inspection_date": expediente.borrador_tecnico.inspection_date,
+                    "primary_energy_kwh_m2": expediente.borrador_tecnico.primary_energy_kwh_m2,
+                    "porcentaje_envolvente_reformada": expediente.inmueble.porcentaje_envolvente_reformada,
+                },
+            )
+            for f in ee_res.get("findings", []):
+                self._add_or_keep(
+                    existing_resolved,
+                    findings,
+                    key_id=f["id"],
+                    severity=sev_map.get(f["severity"], SeveridadHallazgo.ADVERTENCIA),
+                    category="normativa_cee",
+                    title=f["title"],
+                    description=f["description"],
+                    normative_ref=f.get("source_ref"),
+                    sources=[f"RegulatoryLibrary:{f.get('source_ref', 'RD390/2021')}"],
+                )
+
+            # 8b. Habitabilidad (Decret 141/2012) para expedientes residenciales con datos dimensionales
+            if expediente.familia in (
+                FamiliaEdificacion.A_VIVIENDA_EXISTENTE,
+                FamiliaEdificacion.B_OBRA_NUEVA,
+                FamiliaEdificacion.C_REFORMA_AMPLIACION,
+            ) and (
+                expediente.inmueble.superficie_util_m2 is not None
+                or expediente.inmueble.altura_libre_m is not None
+            ):
+                hab_res = self.regulatory_tool.check_thresholds(
+                    "habitabilidad",
+                    {
+                        "primera_ocupacion": expediente.familia == FamiliaEdificacion.B_OBRA_NUEVA or expediente.inmueble.cambio_uso,
+                        "obra_nueva": expediente.familia == FamiliaEdificacion.B_OBRA_NUEVA,
+                        "cambio_uso": expediente.inmueble.cambio_uso,
+                        "municipio": expediente.inmueble.municipio,
+                        "anio_construccion": expediente.inmueble.anio_construccion,
+                        "superficie_util_m2": expediente.inmueble.superficie_util_m2,
+                        "altura_libre_m": expediente.inmueble.altura_libre_m,
+                    },
+                )
+                for f in hab_res.get("findings", []):
+                    self._add_or_keep(
+                        existing_resolved,
+                        findings,
+                        key_id=f["id"],
+                        severity=sev_map.get(f["severity"], SeveridadHallazgo.ADVERTENCIA),
+                        category="habitabilidad",
+                        title=f["title"],
+                        description=f["description"],
+                        normative_ref=f.get("source_ref"),
+                        sources=[f"RegulatoryLibrary:{f.get('source_ref', 'Decret 141/2012')}"],
+                    )
+
+            # 8c. ORPIMO / Patrimonio Barcelona
+            if expediente.inmueble.catalogacion_patrimonial or expediente.inmueble.cambio_uso:
+                orp_res = self.regulatory_tool.check_thresholds(
+                    "orpimo",
+                    {
+                        "obra_nueva": expediente.familia == FamiliaEdificacion.B_OBRA_NUEVA,
+                        "cambio_uso": expediente.inmueble.cambio_uso,
+                        "afecta_estructura": expediente.inmueble.afecta_estructura,
+                        "afecta_fachada": expediente.familia == FamiliaEdificacion.C_REFORMA_AMPLIACION,
+                        "catalogacion_patrimonial": expediente.inmueble.catalogacion_patrimonial,
+                        "nivel_patrimonio": expediente.inmueble.nivel_patrimonio,
+                    },
+                )
+                for f in orp_res.get("findings", []):
+                    self._add_or_keep(
+                        existing_resolved,
+                        findings,
+                        key_id=f["id"],
+                        severity=sev_map.get(f["severity"], SeveridadHallazgo.ADVERTENCIA),
+                        category="orpimo_patrimonio",
+                        title=f["title"],
+                        description=f["description"],
+                        normative_ref=f.get("source_ref"),
+                        sources=[f"RegulatoryLibrary:{f.get('source_ref', 'ORPIMO BCN')}"],
+                    )
+
+        # 9. Auditoría cruzada CAD/BIM (Fase 3): zonas térmicas vs superficie, límites CTE DB-HE1 y alcance edificio/unidad
+        inm = expediente.inmueble
+        if inm.zonas_termicas:
+            cad_hab_sum = round(
+                sum(z.superficie_util_m2 or 0.0 for z in inm.zonas_termicas if z.acondicionada), 2
+            )
+            if cad_hab_sum > 0 and inm.superficie_util_m2 and inm.superficie_util_m2 > 0:
+                diff_ratio = abs(cad_hab_sum - inm.superficie_util_m2) / inm.superficie_util_m2
+                if diff_ratio > 0.05:
+                    self._add_or_keep(
+                        existing_resolved,
+                        findings,
+                        key_id="AUD-CAD-BIM-SURF-DIFF",
+                        severity=SeveridadHallazgo.ADVERTENCIA,
+                        category="cad_bim_geometria",
+                        title="Desviación entre suma de zonas térmicas CAD/BIM y superficie útil declarada",
+                        description=(
+                            f"La suma de espacios acondicionados del archivo CAD/BIM ({cad_hab_sum:.1f} m²) "
+                            f"difiere en {diff_ratio * 100:.1f}% de la superficie útil del expediente "
+                            f"({inm.superficie_util_m2:.1f} m²). Revisar exclusión de terrazas/zonas comunes."
+                        ),
+                        field_path="inmueble.superficie_util_m2",
+                        sources=[f"cad_bim_zonas={cad_hab_sum} m²", f"superficie_util_m2={inm.superficie_util_m2} m²"],
+                    )
+
+        # 9b. Comprobación de transmitancias U extraídas de IFC/BC3 frente a límites CTE DB-HE1 (Obra nueva o reforma >25%)
+        is_cte_enforced = expediente.familia == FamiliaEdificacion.B_OBRA_NUEVA or (
+            expediente.familia == FamiliaEdificacion.C_REFORMA_AMPLIACION
+            and (inm.porcentaje_envolvente_reformada or 0.0) > 25.0
+        )
+        if is_cte_enforced and inm.cerramientos:
+            # Límites CTE DB-HE1 Tabla 3.1.1.a (Zona climática C2 por defecto / Barcelona)
+            u_limits = {"fachada": 0.49, "cubierta": 0.40, "suelo": 0.65, "hueco": 2.10}
+            u_breaches: list[str] = []
+            for c in inm.cerramientos:
+                if c.transmitancia_u_w_m2k is None:
+                    continue
+                lim = u_limits.get((c.tipo or "").lower())
+                if lim is not None and c.transmitancia_u_w_m2k > lim:
+                    u_breaches.append(
+                        f"{c.nombre or c.tipo}: U={c.transmitancia_u_w_m2k:.2f} > U_lim={lim:.2f} W/m²K"
+                    )
+            if u_breaches:
+                self._add_or_keep(
+                    existing_resolved,
+                    findings,
+                    key_id="AUD-CTE-HE1-U-LIMIT",
+                    severity=SeveridadHallazgo.CRITICO,
+                    category="cte_db_he1",
+                    title="Cerramientos CAD/BIM/BC3 superan el límite de transmitancia CTE DB-HE1",
+                    description=(
+                        "Los siguientes elementos superan los valores límite U_lim de CTE DB-HE1 (Tabla 3.1.1.a): "
+                        + "; ".join(u_breaches)
+                    ),
+                    field_path="inmueble.cerramientos",
+                    normative_ref="ES-CTE-DB-HE · HE1 Tabla 3.1.1.a",
+                    sources=u_breaches,
+                )
+
+        # 9c. Coherencia alcance edificio completo vs unidad individual
+        if (
+            inm.objeto_registral == "unidad"
+            and ((inm.numero_viviendas is not None and inm.numero_viviendas > 1) or len(inm.zonas_termicas) >= 10)
+        ):
+            self._add_or_keep(
+                existing_resolved,
+                findings,
+                key_id="AUD-BUILDING-MULTIUNIT-SCOPE",
+                severity=SeveridadHallazgo.ADVERTENCIA,
+                category="alcance_registral",
+                title="Archivo CAD/BIM corresponde a edificio multivivienda pero el expediente es de unidad individual",
+                description=(
+                    f"El archivo técnico detecta {inm.numero_viviendas or len(inm.zonas_termicas)} unidades/espacios, "
+                    "pero el objeto registral está fijado en 'unidad'. Confirmar si se certifica el edificio completo "
+                    "(HULC/CYPETHERM) o únicamente una vivienda individual."
+                ),
+                field_path="inmueble.objeto_registral",
+                sources=[f"objeto_registral={inm.objeto_registral}", f"numero_viviendas={inm.numero_viviendas}"],
             )
 
         expediente.hallazgos_auditoria = findings

@@ -1,0 +1,343 @@
+version: "1.1.0"
+last_updated: "2026-12-07"
+description: >
+  Catálogo maestro y feed vivo de reglamentación estatal, autonómica (17 CC.AA. + 2 Ciudades Autónomas)
+  y municipal aplicable a la Certificación de Eficiencia Energética (CEE) y su actualización,
+  mapeado explícitamente a los agentes del swarm y con frontera preparada para servicio MCP externo en Fase 4.
+
+agent_feed_routing:
+  JurisdictionPolicyAgent:
+    role: "Determinación de ámbito (Art. 3.1), exclusiones (Art. 3.2), tipo/fase CEE (Proyecto, Obra Terminada, Existente), actualización/renovación, jurisdicción autonómica/municipal y régimen de tasas."
+    feeds: ["ES-RD-390-2021", "ES-TRLRHL-ART74-BONIFICACIONES", "REGIONAL_CEE_REGISTRIES", "ES-CT-DECRET-141-2012", "ES-CT-DECRET-67-2015", "ES-CT-BCN-ORPIMO", "ES-CT-BCN-OMAIIA"]
+  DocumentIntakeAgent:
+    role: "Clasificación documental, extracción OCR/visión (placas RITE, carpinterías, planos, facturas), validación estructural de XML/EJF de herramientas reconocidas y enriquecimiento Catastro."
+    feeds: ["ES-MITECO-DOCS-RECONOCIDOS", "ES-SEDE-CATASTRO-OVC", "ES-RITE-RD-1027-2007"]
+  ConsistencyAuditorAgent:
+    role: "Cruces multi-fuente, caducidad de visita presencial, coherencia constructiva/año, verificación XML-PDF, umbrales CTE DB-HE / RITE / Habitabilidad / ITE / ORPIMO."
+    feeds: ["ES-RD-390-2021", "ES-CTE-DB-HE", "ES-RITE-RD-1027-2007", "ES-RDL-7-2015-SANCIONADOR", "ES-CT-ICAEN-CRITERIOS", "ES-CT-DECRET-141-2012", "ES-CT-DECRET-67-2015", "ES-CT-BCN-ORPIMO"]
+  TechnicalCalcAgent:
+    role: "Modelado energético preliminar (CE3X/HULC/CERMA/CYPETHERM), transmitancias, puentes térmicos, rendimientos RITE, mínimo 2 paquetes de mejora en existentes e incentivos fiscales IBI/ICIO."
+    feeds: ["ES-RD-390-2021", "ES-CTE-DB-HE", "ES-RITE-RD-1027-2007", "ES-MITECO-DOCS-RECONOCIDOS", "ES-TRLRHL-ART74-BONIFICACIONES", "ES-CT-BCN-ORPIMO"]
+  FilingCasuistryAgent:
+    role: "Guardarraíl legal pre-registro, empaquetado de artefactos (XML/EJF, PDF PAdES, representación, acta visita, planos, NRC tasa) y contrato de hand-off hacia servicio MCP externo (Fase 4 pendiente)."
+    feeds: ["ES-RD-390-2021", "ES-RDL-7-2015-SANCIONADOR", "REGIONAL_CEE_REGISTRIES", "ES-CT-ICAEN-CRITERIOS"]
+
+national_regulations:
+  - norm_id: "ES-RD-390-2021"
+    titulo: "Real Decreto 390/2021, de 1 de junio, por el que se aprueba el procedimiento básico para la certificación de la eficiencia energética de los edificios"
+    ambito: "ES"
+    organismo: "MITECO / MIVAU (BOE-A-2021-9176)"
+    url_oficial: "https://www.boe.es/buscar/act.php?id=BOE-A-2021-9176"
+    local_corpus_file: "corpus/es_rd_390_2021.md"
+    contenido_clave:
+      - "Tipos de CEE (Arts. 7-9): CEE de Proyecto, CEE de Obra Terminada y CEE de Edificio Existente."
+      - "Ámbito obligatorio (Art. 3.1): Obra nueva; venta/alquiler (incluidas VUT); grandes reformas/ampliaciones (>10% sup/vol y >50 m2 útiles, >25% envolvente o renovación total instalaciones térmicas); edificios públicos >250 m2; terciario/concurrencia pública >500 m2; edificios sujetos a ITE/IEE."
+      - "Exclusiones (Art. 3.2): Protegidos oficialmente (BIC/patrimonio con alteración inaceptable), provisionales <=2 años, industriales/defensa/agrícolas de baja demanda, edificios aislados <50 m2 útiles totales, compra para demolición/reforma integral (con declaración responsable)."
+      - "Visita presencial preceptiva en existentes, medidas de mejora obligatorias, registro en 1 mes y vigencia 10 años (5 años para letra G); actualización cancela de oficio el CEE previo."
+    target_agents: ["JurisdictionPolicyAgent", "ConsistencyAuditorAgent", "TechnicalCalcAgent", "FilingCasuistryAgent"]
+
+  - norm_id: "ES-CTE-DB-HE"
+    titulo: "Código Técnico de la Edificación — Documento Básico HE Ahorro de Energía (RD 314/2006 y revisiones nZEB / RD 732/2019 y RD 450/2022)"
+    ambito: "ES"
+    organismo: "Ministerio de Vivienda y Agenda Urbana (MIVAU)"
+    url_oficial: "https://www.codigotecnico.org/DocumentosCTE/AhorroEnergia.html"
+    local_corpus_file: "corpus/es_cte_db_he.md"
+    contenido_clave:
+      - "HE0: Limitación del consumo energético (Cep,nren y Cep,tot) por zona climática."
+      - "HE1: Condiciones para el control de la demanda energética, transmitancias límite (U) y puentes térmicos."
+      - "HE2 (RITE), HE3 (Eficiencia energética de instalaciones de iluminación en terciario, W/m2 y VEEI), HE4 (Contribución mínima de energía renovable para ACS >=70%), HE5 (Generación mínima de energía eléctrica renovable)."
+    target_agents: ["ConsistencyAuditorAgent", "TechnicalCalcAgent"]
+
+  - norm_id: "ES-RITE-RD-1027-2007"
+    titulo: "Reglamento de Instalaciones Térmicas en los Edificios (RITE) — Real Decreto 1027/2007 y modificaciones"
+    ambito: "ES"
+    organismo: "MITECO / MIVAU (BOE-A-2007-15820)"
+    url_oficial: "https://www.boe.es/buscar/act.php?id=BOE-A-2007-15820"
+    local_corpus_file: null
+    contenido_clave:
+      - "Exigencias de rendimiento estacional (COP, EER, SCOP, SEER) y rendimientos mínimos de generadores de calor, frío, ventilación forzada y ACS."
+      - "Documentación técnica: memoria técnica (<70 kW) o proyecto RITE (>70 kW), boletines e inspecciones periódicas."
+    target_agents: ["DocumentIntakeAgent", "ConsistencyAuditorAgent", "TechnicalCalcAgent"]
+
+  - norm_id: "ES-MITECO-DOCS-RECONOCIDOS"
+    titulo: "Documentos Reconocidos y Programas Informáticos Homologados para la Certificación Energética (CE3X, HULC, CERMA, CYPETHERM HE Plus, SG SAVE)"
+    ambito: "ES"
+    organismo: "MITECO — Registro General de Documentos Reconocidos"
+    url_oficial: "https://energia.gob.es/desarrollo/EficienciaEnergetica/CertificacionEnergetica/DocumentosReconocidos/Paginas/procedimientos-certificacion-proyecto-terminados.aspx"
+    local_corpus_file: null
+    contenido_clave:
+      - "Software reconocido por tipología (CE3X/CERMA para existentes; HULC/CYPETHERM HE Plus/SG SAVE para obra nueva y reformas sustanciales)."
+      - "Especificación del esquema XML de intercambio de datos de evaluación energética (.xml / .ejf) e informe oficial PDF."
+    target_agents: ["DocumentIntakeAgent", "TechnicalCalcAgent", "ConsistencyAuditorAgent"]
+
+  - norm_id: "ES-RDL-7-2015-SANCIONADOR"
+    titulo: "Real Decreto Legislativo 7/2015, texto refundido de la Ley de Suelo y Rehabilitación Urbana (Régimen sancionador en certificación energética)"
+    ambito: "ES"
+    organismo: "Jefatura del Estado / MIVAU (BOE-A-2015-11723)"
+    url_oficial: "https://www.boe.es/buscar/act.php?id=BOE-A-2015-11723"
+    local_corpus_file: null
+    contenido_clave:
+      - "Tipificación de infracciones leves (300-600 EUR), graves (601-1.000 EUR) y muy graves (1.001-6.000 EUR): venta/alquiler sin CEE vigente, falsedad en datos/sin visita presencial, publicidad sin etiqueta o falta de registro."
+    target_agents: ["ConsistencyAuditorAgent", "FilingCasuistryAgent"]
+
+  - norm_id: "ES-TRLRHL-ART74-BONIFICACIONES"
+    titulo: "Real Decreto Legislativo 2/2004, Texto Refundido de la Ley Reguladora de las Haciendas Locales (Arts. 74 y 103 — Bonificaciones IBI e ICIO)"
+    ambito: "ES"
+    organismo: "Ministerio de Hacienda (BOE-A-2004-4214)"
+    url_oficial: "https://www.boe.es/buscar/act.php?id=BOE-A-2004-4214"
+    local_corpus_file: null
+    contenido_clave:
+      - "Marco habilitante para ordenanzas fiscales municipales con bonificaciones de hasta el 50% en IBI por calificación energética alta (A/B) o sistemas solares, y hasta el 95% en ICIO por obras de rehabilitación energética."
+    target_agents: ["JurisdictionPolicyAgent", "TechnicalCalcAgent"]
+
+  - norm_id: "ES-SEDE-CATASTRO-OVC"
+    titulo: "Sede Electrónica del Catastro — Servicios Web OVC (Consulta Descriptiva y Gráfica DNPRC / DNPLOC)"
+    ambito: "ES"
+    organismo: "Dirección General del Catastro (Ministerio de Hacienda)"
+    url_oficial: "https://www.sedecatastro.gob.es/"
+    local_corpus_file: null
+    contenido_clave:
+      - "Resolución y validación de Referencia Catastral (20 caracteres), año de construcción oficial, superficie construida, uso principal y cartografía parcelaria."
+    target_agents: ["DocumentIntakeAgent", "ConsistencyAuditorAgent"]
+
+regional_and_municipal_regulations:
+  - norm_id: "ES-CT-ICAEN-CRITERIOS"
+    ambito: "ES-CT"
+    organismo: "Institut Català d'Energia (ICAEN) — Generalitat de Catalunya"
+    titulo: "Criterios técnicos de registro, control muestral, exenciones y tasas de CEE en Cataluña"
+    url_oficial: "https://icaen.gencat.cat/ca/energia/usos_energia/edificis/certificacio/"
+    local_corpus_file: "corpus/es_ct_icaen_criterios.md"
+    target_agents: ["JurisdictionPolicyAgent", "ConsistencyAuditorAgent", "FilingCasuistryAgent"]
+
+  - norm_id: "ES-CT-LLEI-18-2007-HABITATGE"
+    ambito: "ES-CT"
+    organismo: "Generalitat de Catalunya (Portal Jurídic)"
+    titulo: "Llei 18/2007, del dret a l'habitatge de Catalunya (coordinación CEE, cédula y depósito de fianzas Incasòl)"
+    url_oficial: "https://portaljuridic.gencat.cat/ca/document-del-pjur/?documentId=456756"
+    local_corpus_file: null
+    target_agents: ["JurisdictionPolicyAgent", "FilingCasuistryAgent"]
+
+  - norm_id: "ES-CT-DECRET-141-2012"
+    ambito: "ES-CT"
+    organismo: "Agència de l'Habitatge de Catalunya (AHC)"
+    titulo: "Decret 141/2012, condicions mínimes d'habitabilitat dels habitatges i la cèdula d'habitabilitat"
+    url_oficial: "https://portaljuridic.gencat.cat/ca/document-del-pjur/?documentId=621899"
+    local_corpus_file: "corpus/es_ct_decret_141_2012.md"
+    target_agents: ["JurisdictionPolicyAgent", "ConsistencyAuditorAgent"]
+
+  - norm_id: "ES-CT-DECRET-67-2015"
+    ambito: "ES-CT"
+    organismo: "Agència de l'Habitatge de Catalunya (AHC)"
+    titulo: "Decret 67/2015, Inspecció Tècnica dels Edificis d'habitatges (ITE) i Llibre de l'Edifici"
+    url_oficial: "https://portaljuridic.gencat.cat/ca/document-del-pjur/?documentId=692543"
+    local_corpus_file: "corpus/es_ct_decret_67_2015.md"
+    target_agents: ["JurisdictionPolicyAgent", "ConsistencyAuditorAgent"]
+
+  - norm_id: "ES-CT-TRLUC-LLEI16-2015"
+    ambito: "ES-CT"
+    organismo: "Generalitat de Catalunya"
+    titulo: "TRLUC (Decret Legislatiu 1/2010) y Llei 16/2015 de simplificació administrativa"
+    url_oficial: "https://portaljuridic.gencat.cat/ca/document-del-pjur/?documentId=560919"
+    local_corpus_file: "corpus/es_ct_trluc_llei16_2015.md"
+    target_agents: ["JurisdictionPolicyAgent", "ConsistencyAuditorAgent"]
+
+  - norm_id: "ES-CT-BCN-ORPIMO"
+    ambito: "ES-CT-BCN"
+    organismo: "Ajuntament de Barcelona"
+    titulo: "Ordenança reguladora dels procediments d'intervenció municipal en les obres (ORPIMO)"
+    url_oficial: "https://ajuntament.barcelona.cat/informaciourbanistica/cerca/ca/"
+    local_corpus_file: "corpus/es_ct_bcn_orpimo.md"
+    target_agents: ["JurisdictionPolicyAgent", "ConsistencyAuditorAgent", "TechnicalCalcAgent"]
+
+  - norm_id: "ES-CT-BCN-OMAIIA"
+    ambito: "ES-CT-BCN"
+    organismo: "Ajuntament de Barcelona"
+    titulo: "Ordenança municipal d'activitats i d'intervenció integral de l'administració ambiental (OMAIIA)"
+    url_oficial: "https://ajuntament.barcelona.cat/llicenciesiactivitats/ca"
+    local_corpus_file: null
+    contenido_clave:
+      - "Exigencia de CEE y cumplimiento de ordenanzas solares/ambientales para apertura y legalización de actividades terciarias, locales comerciales y pública concurrencia >500 m2."
+    target_agents: ["JurisdictionPolicyAgent", "ConsistencyAuditorAgent"]
+
+  - norm_id: "ES-CT-BCN-ORDENANZAS-FISCALES"
+    ambito: "ES-CT-BCN"
+    organismo: "Institut Municipal d'Hisenda — Ajuntament de Barcelona"
+    titulo: "Ordenanzas Fiscales Municipales de Barcelona (Bonificaciones IBI e ICIO por eficiencia energética y fotovoltaica)"
+    url_oficial: "https://ajuntament.barcelona.cat/hisenda/es/ordenanzas-fiscales"
+    local_corpus_file: null
+    target_agents: ["JurisdictionPolicyAgent", "TechnicalCalcAgent"]
+
+regional_cee_registries:
+  # Directorio completo de las 17 Comunidades Autónomas y 2 Ciudades Autónomas
+  # Feed directo para JurisdictionPolicyAgent, FilingCasuistryAgent (validación pre-envío) y futuro servicio MCP de presentación (Fase 4).
+  - ccaa_code: "ES-AN"
+    nombre: "Andalucía"
+    organismo: "Consejería de Industria, Energía y Minas (Agencia Andaluza de la Energía)"
+    portal_nombre: "Registro Andaluz de Certificados Energéticos"
+    url_tramitacion: "https://www.juntadeandalucia.es/servicios/sede/tramites/procedimientos/detalle/1807.html"
+    regimen_tasa: "gratuita"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-AR"
+    nombre: "Aragón"
+    organismo: "D.G. de Energía y Minas (Dpto. de Medio Ambiente y Turismo / Economía)"
+    portal_nombre: "Registro Telemático de CEE - Gobierno de Aragón"
+    url_tramitacion: "https://www.aragon.es/tramites/registro-de-certificados-de-eficiencia-energetica-de-edificios"
+    regimen_tasa: "tasa_autonomica"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-AS"
+    nombre: "Principado de Asturias"
+    organismo: "Consejería de Transición Ecológica, Industria y Desarrollo Económico"
+    portal_nombre: "Sede Electrónica del Principado de Asturias (Ficha CEE)"
+    url_tramitacion: "https://sede.asturias.es/"
+    regimen_tasa: "gratuita"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-IB"
+    nombre: "Illes Balears"
+    organismo: "D.G. de Economía Circular, Transición Energética y Cambio Climático"
+    portal_nombre: "Registro de Certificados Energéticos - CAIB"
+    url_tramitacion: "https://www.caib.es/seuelectronica/ca/tramites/detalle/2104593/"
+    regimen_tasa: "tasa_autonomica"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf", "justificante_tasa"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-CN"
+    nombre: "Canarias"
+    organismo: "Consejería de Transición Ecológica y Energía (D.G. de Energía)"
+    portal_nombre: "Sede Electrónica del Gobierno de Canarias"
+    url_tramitacion: "https://sede.gobiernodecanarias.org/"
+    regimen_tasa: "gratuita"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-CB"
+    nombre: "Cantabria"
+    organismo: "Consejería de Fomento, Ordenación del Territorio y Medio Ambiente / Industria"
+    portal_nombre: "Registro CEE - Cantabria Sede Electrónica"
+    url_tramitacion: "https://sede.cantabria.es/"
+    regimen_tasa: "tasa_autonomica"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf", "justificante_tasa"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-CL"
+    nombre: "Castilla y León"
+    organismo: "Consejería de Economía y Hacienda (D.G. de Energía y Minas / EREN)"
+    portal_nombre: "Registro de Certificación Energética de Edificios - JCyL"
+    url_tramitacion: "https://tramitacastillayleon.jcyl.es/"
+    regimen_tasa: "tasa_autonomica"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf", "justificante_tasa"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-CM"
+    nombre: "Castilla-La Mancha"
+    organismo: "Consejería de Desarrollo Sostenible (D.G. de Transición Energética)"
+    portal_nombre: "Sede Electrónica de la Junta de Comunidades de Castilla-La Mancha (Trámite KOC)"
+    url_tramitacion: "https://www.jccm.es/sede/ventanilla/consultar-tramite/KOC"
+    regimen_tasa: "tasa_autonomica"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf", "justificante_tasa"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-CT"
+    nombre: "Cataluña (Catalunya)"
+    organismo: "Institut Català d'Energia (ICAEN) - Dpto. de Territorio, Vivienda y Transición Ecológica"
+    portal_nombre: "Tràmits Gencat / Canal Empresa - Registre de Certificats d'Eficiència Energètica (ICAEN)"
+    url_tramitacion: "https://canalempresa.gencat.cat/ca/integraciodpt/tramit/altres/certificacio-eficiencia-energetica-edificis/"
+    regimen_tasa: "tasa_autonomica_con_bonificacion_A_B"
+    formatos_requeridos: ["xml", "pdf_firmado", "acta_visita", "representacion_pdf", "justificante_tasa"]
+    mcp_connector_status: "local_validator_ready_mcp_submission_pending"
+
+  - ccaa_code: "ES-VC"
+    nombre: "Comunitat Valenciana"
+    organismo: "Institut Valencià de Competitivitat i Innovació (IVACE+i Energía)"
+    portal_nombre: "Registro de Certificación de Eficiencia Energética - GVA / IVACE"
+    url_tramitacion: "https://gcee.aven.es/"
+    url_portal_organismo: "https://www.ivace.es/"
+    regimen_tasa: "tasa_autonomica"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf", "croquis_plano", "justificante_tasa"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-EX"
+    nombre: "Extremadura"
+    organismo: "Consejería de Agricultura, Ganadería y Desarrollo Sostenible (D.G. de Industria, Energía y Minas)"
+    portal_nombre: "Registro Telemático CEE - Juntaex"
+    url_tramitacion: "https://ciudadano.juntaex.es/"
+    regimen_tasa: "tasa_autonomica"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf", "justificante_tasa"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-GA"
+    nombre: "Galicia"
+    organismo: "Instituto Enerxético de Galicia (INEGA) - Consellería de Economía e Industria"
+    portal_nombre: "Aplicación de Rexistro de Certificados de Eficiencia Enerxética (RGEEE) - INEGA"
+    url_tramitacion: "https://www.inega.gal/"
+    regimen_tasa: "tasa_autonomica"
+    formatos_requeridos: ["xml", "pdf_firmado", "hoja_encargo_representacion", "justificante_tasa"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-MD"
+    nombre: "Comunidad de Madrid"
+    organismo: "Consejería de Medio Ambiente, Agricultura e Interior (D.G. de Transición Energética / Descarbonización)"
+    portal_nombre: "Registro de Eficiencia Energética de Edificios - Comunidad de Madrid"
+    url_tramitacion: "https://sede.comunidad.madrid/comunicaciones-declaraciones/certificacion-eficiencia-energetica"
+    regimen_tasa: "gratuita"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-MC"
+    nombre: "Región de Murcia"
+    organismo: "D.G. de Energía y Actividad Industrial y Minera (CARM)"
+    portal_nombre: "Sede Electrónica CARM (Procedimiento CEE 1547)"
+    url_tramitacion: "https://sede.carm.es/web/pagina?IDCONTENIDO=1547&IDTIPO=240"
+    regimen_tasa: "tasa_autonomica"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf", "justificante_tasa"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-NC"
+    nombre: "Comunidad Foral de Navarra"
+    organismo: "D.G. de Energía, I+D+i Empresarial y Emprendimiento"
+    portal_nombre: "Registro de Certificados de Eficiencia Energética - Navarra.es"
+    url_tramitacion: "https://www.navarra.es/es/tramites/on/-/line/Registro-de-certificados-de-eficiencia-energetica-de-edificios"
+    regimen_tasa: "gratuita"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-PV"
+    nombre: "País Vasco (Euskadi)"
+    organismo: "D.G. de Transición Energética / Ente Vasco de la Energía (EVE)"
+    portal_nombre: "Registro de Certificados de Eficiencia Energética de Euskadi"
+    url_tramitacion: "https://www.euskadi.eus/tramite/registro-de-certificados-de-eficiencia-energetica-de-edificios/web01-tramite/es/"
+    regimen_tasa: "gratuita"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-RI"
+    nombre: "La Rioja"
+    organismo: "Consejería de Política Local, Infraestructuras y Lucha contra la Despoblación / Economía"
+    portal_nombre: "Registro de Certificados de Eficiencia Energética - La Rioja"
+    url_tramitacion: "https://www.larioja.org/"
+    regimen_tasa: "gratuita"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-CE"
+    nombre: "Ceuta"
+    organismo: "Consejería de Fomento, Medio Ambiente y Servicios Urbanos"
+    portal_nombre: "Sede Electrónica de la Ciudad Autónoma de Ceuta"
+    url_tramitacion: "https://sede.ceuta.es/"
+    regimen_tasa: "según_ordenanza_ciudad_autonoma"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf"]
+    mcp_connector_status: "pending_external_mcp"
+
+  - ccaa_code: "ES-ML"
+    nombre: "Melilla"
+    organismo: "Consejería de Medio Ambiente y Naturaleza"
+    portal_nombre: "Sede Electrónica de la Ciudad Autónoma de Melilla"
+    url_tramitacion: "https://sede.melilla.es/"
+    regimen_tasa: "según_ordenanza_ciudad_autonoma"
+    formatos_requeridos: ["xml", "pdf_firmado", "representacion_pdf"]
+    mcp_connector_status: "pending_external_mcp"

@@ -28,7 +28,7 @@ fees_eur:
 rules:
   - id: "CT-ICAEN-REGISTRO"
     title: "Registro telemático obligatorio en el ICAEN"
-    description: "Todo CEE en Cataluña debe tramitarse telemáticamente ante el ICAEN mediante el portal Tràmits gencat adjuntando XML, PDF firmado y justificante de tasa."
+    description: "Todo CEE en Cataluña debe tramitarse telemáticamente ante el ICAEN mediante el portal Tràmits gencat adjuntando XML, PDF firmado, justificante de tasa y contando previamente con el Acta de Visita Presencial firmada por el cliente y el técnico (RD 390/2021, art. 6.5)."
     mandatory: true
     category: "tramitacion"
     applies_to_families: ["A", "B", "C", "D", "E", "F"]

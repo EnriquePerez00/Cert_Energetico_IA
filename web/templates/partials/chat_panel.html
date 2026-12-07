@@ -2,13 +2,9 @@
   <!-- Barra superior del chat -->
   <div class="px-5 py-3 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
     <div>
-      <h2 class="text-sm font-semibold text-slate-900">Asistente Conversacional Multi-Agente</h2>
+      <h2 class="text-sm font-semibold text-slate-900">Asistente Conversacional</h2>
       <p class="text-[11px] text-slate-500">Expediente activo: <span class="font-mono font-medium text-slate-700">{{ active_case.id }}</span> · {{ active_case.inmueble.municipio }} ({{ active_case.inmueble.ccaa }})</p>
     </div>
-    <span id="swarm-spinner" class="htmx-indicator items-center gap-1.5 text-xs text-emerald-700 font-medium">
-      <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-      Ejecutando swarm...
-    </span>
   </div>
 
   <!-- Historial de mensajes -->
@@ -21,95 +17,103 @@
           {% elif m.role == 'system' %}bg-amber-50 text-amber-950 border-amber-200
           {% else %}bg-white text-slate-800 border-slate-200{% endif %}">
 
-          <div class="flex items-center justify-between gap-3 mb-1">
-            <span class="text-[10px] uppercase tracking-wider font-semibold opacity-70">
-              {% if m.role == 'user' %}Usuario{% elif m.role == 'technician' %}Técnico Competente (HITL){% elif m.role == 'system' %}Sistema / Control{% else %}Orquestador Swarm{% endif %}
-            </span>
-            {% if m.agents_invoked %}
-              <div class="flex flex-wrap gap-1">
-                {% for ag in m.agents_invoked %}
-                  <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono">{{ ag.replace('Agent', '') }}</span>
-                {% endfor %}
-              </div>
-            {% endif %}
-          </div>
+          {% if m.role in ('technician', 'system') %}
+            <div class="flex items-center justify-between gap-3 mb-1">
+              <span class="text-[10px] uppercase tracking-wider font-semibold opacity-70">
+                {% if m.role == 'technician' %}Técnico Competente (HITL){% else %}Sistema / Control{% endif %}
+              </span>
+            </div>
+          {% endif %}
 
           <div class="whitespace-pre-line leading-relaxed text-[13px]">{{ m.content }}</div>
 
           {% if m.attachments %}
             <div class="mt-2 flex flex-wrap gap-1.5">
               {% for att in m.attachments %}
-                <span class="text-[11px] px-2 py-0.5 rounded bg-white/15 border border-white/20">📎 {{ att }}</span>
-              {% endfor %}
-            </div>
-          {% endif %}
-
-          {% if m.quick_actions %}
-            <div class="mt-3 pt-2 border-t border-slate-100 flex flex-wrap gap-1.5">
-              {% for qa in m.quick_actions %}
-                {% if qa.message %}
-                  <form hx-post="/cases/{{ active_case.id }}/turn" hx-target="#chat-panel" hx-swap="outerHTML" hx-indicator="#swarm-spinner">
-                    <input type="hidden" name="message" value="{{ qa.message }}" />
-                    <button type="submit" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition">
-                      {{ qa.label }}
-                    </button>
-                  </form>
-                {% elif qa.action == 'hitl_validate_tech' %}
-                  <form hx-post="/cases/{{ active_case.id }}/hitl/validate" hx-target="#chat-panel" hx-swap="outerHTML">
-                    <button type="submit" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100">{{ qa.label }}</button>
-                  </form>
-                {% elif qa.action == 'hitl_sign_tech' %}
-                  <form hx-post="/cases/{{ active_case.id }}/hitl/sign" hx-target="#chat-panel" hx-swap="outerHTML">
-                    <button type="submit" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200">{{ qa.label }}</button>
-                  </form>
-                {% elif qa.action == 'hitl_confirm_fee' %}
-                  <form hx-post="/cases/{{ active_case.id }}/hitl/confirm-fee" hx-target="#chat-panel" hx-swap="outerHTML">
-                    <button type="submit" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100">{{ qa.label }}</button>
-                  </form>
-                {% elif qa.action == 'hitl_submit_filing' %}
-                  <form hx-post="/cases/{{ active_case.id }}/hitl/submit" hx-target="#chat-panel" hx-swap="outerHTML">
-                    <button type="submit" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-600 text-white hover:bg-emerald-700">{{ qa.label }}</button>
-                  </form>
-                {% elif qa.action == 'simulate_subsanacion' %}
-                  <form hx-post="/cases/{{ active_case.id }}/subsanacion" hx-target="#chat-panel" hx-swap="outerHTML">
-                    <button type="submit" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100">{{ qa.label }}</button>
-                  </form>
-                {% endif %}
+                <span class="text-[11px] px-2 py-0.5 rounded bg-white/15 border border-white/20">{{ att }}</span>
               {% endfor %}
             </div>
           {% endif %}
         </div>
       </div>
     {% endfor %}
+
+    <!-- Indicador de procesamiento: 3 puntos animados + "procesando" debajo del último mensaje -->
+    <div id="swarm-spinner" class="htmx-indicator flex justify-start">
+      <div class="max-w-2xl rounded-2xl px-4 py-3 text-sm shadow-sm border bg-white text-slate-500 border-slate-200 flex items-center gap-2">
+        <span class="typing-dots"><span></span><span></span><span></span></span>
+        <span class="text-xs font-medium">procesando</span>
+      </div>
+    </div>
   </div>
 
-  <!-- Compositor Multimodal (Texto + Adjuntos PDF/Imágenes/Planos/Facturas/XML) -->
+  <!-- Compositor de chat con icono clip integrado en la parte inferior izquierda -->
   <form
+    id="chat-form"
+    action="/cases/{{ active_case.id }}/turn"
+    method="POST"
+    enctype="multipart/form-data"
     hx-post="/cases/{{ active_case.id }}/turn"
     hx-target="#chat-panel"
     hx-swap="outerHTML"
     hx-encoding="multipart/form-data"
     hx-indicator="#swarm-spinner"
+    aria-label="Enviar mensaje al asistente"
     class="p-4 bg-white border-t border-slate-200 shrink-0"
   >
     <input type="hidden" name="active_tab" value="{{ active_tab }}" />
-    <div class="flex flex-col gap-2">
-      <div class="flex items-center gap-2">
-        <label class="cursor-pointer inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-md transition">
-          <span>📎 Adjuntar archivos (PDF, XML, planos, facturas, fotos)</span>
-          <input type="file" name="files" multiple class="hidden" onchange="this.parentElement.querySelector('span').textContent = '📎 ' + this.files.length + ' archivo(s) seleccionado(s)'" />
-        </label>
+    {% if active_case.pending_field_requests %}
+      {% set next_req = active_case.pending_field_requests[0] %}
+      <div class="mb-2 px-3 py-1.5 rounded-lg {% if next_req.awaiting_approval %}bg-amber-50 border-amber-200 text-amber-950{% else %}bg-emerald-50 border-emerald-200 text-emerald-900{% endif %} border flex items-center justify-between gap-2 text-[11px]">
+        <span class="truncate">
+          {% if next_req.awaiting_approval %}
+            <span class="font-semibold">Confirmación pendiente:</span>
+            {{ next_req.label }}{% if next_req.proposed_value %} → {{ next_req.proposed_value }}{% endif %}
+          {% else %}
+            <span class="font-semibold">Para avanzar, puedes facilitar:</span>
+            {% for req in active_case.pending_field_requests[:3] %}{{ req.label }}{% if not loop.last %}, {% endif %}{% endfor %}
+          {% endif %}
+        </span>
       </div>
-      <div class="flex gap-2">
-        <input
-          type="text"
-          name="message"
-          placeholder="Describe el inmueble, motivo del CEE o consulta normativa en Cataluña / Barcelona..."
-          class="flex-1 text-sm border border-slate-300 rounded-lg px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-        />
+    {% endif %}
+    <div class="rounded-2xl border border-slate-300 bg-white shadow-sm focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition">
+      <label for="chat-message-input" class="visually-hidden">Mensaje</label>
+      <textarea
+        id="chat-message-input"
+        name="message"
+        rows="1"
+        enterkeyhint="send"
+        placeholder="Escribe tu mensaje o facilita alguno de los datos sugeridos..."
+        class="block w-full resize-none bg-transparent px-3.5 pt-3 pb-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none max-h-40 overflow-y-auto chat-scroll"
+      ></textarea>
+
+      <!-- Línea inferior dentro del cuadro de texto: clip a la izquierda y botón Enviar a la derecha -->
+      <div class="flex items-center justify-between gap-2 px-2.5 pb-2 pt-1">
+        <div class="flex items-center gap-1.5 min-w-0 flex-1">
+          <input
+            id="chat-file-input"
+            type="file"
+            name="files"
+            multiple
+            class="visually-hidden"
+          />
+          <label
+            for="chat-file-input"
+            title="Adjuntar archivos (PDF, XML, planos, facturas, fotos)"
+            aria-label="Adjuntar archivos"
+            class="chat-attach-btn inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer transition shrink-0"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
+              <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+            </svg>
+          </label>
+          <div id="chat-file-preview" class="flex items-center gap-1.5 flex-wrap min-w-0" aria-live="polite"></div>
+        </div>
+
         <button
+          id="chat-submit-btn"
           type="submit"
-          class="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition shrink-0"
+          class="chat-submit-btn px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition shrink-0"
         >
           Enviar
         </button>

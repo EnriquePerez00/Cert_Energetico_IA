@@ -1,0 +1,76 @@
+version: "1.0.0"
+domain: "orpimo"
+jurisdiction_code: "ES-CT-BCN"
+norm_id: "ES-CT-BCN-ORPIMO"
+name: "Matriz Paramétrica ORPIMO — Licencias y Comunicados de Obra en Barcelona"
+
+regimes:
+  ASSABENTAT:
+    label: "Assabentat d'obres"
+    source_ref: "ES-CT-BCN-ORPIMO · Art. 6.1"
+    requires_project: false
+    requires_iit_coac_eac: false
+    requires_direccion_facultativa: false
+    requires_icio_tasa: false
+    requires_fianza_rcd: false
+    requires_cee_proyecto: false
+    plazo_habilitacion: "Inmediato tras registro telemático"
+
+  COMUNICAT_IMMEDIAT:
+    label: "Comunicat d'obres immediat"
+    source_ref: "ES-CT-BCN-ORPIMO · Art. 6.2"
+    requires_project: false
+    requires_iit_coac_eac: false
+    requires_direccion_facultativa: false
+    requires_icio_tasa: true
+    requires_fianza_rcd: false
+    requires_cee_proyecto: false
+    plazo_habilitacion: "Inmediato tras registro y pago de tasas/ICIO"
+
+  COMUNICAT_DIFERIT:
+    label: "Comunicat d'obres diferit (con proyecto e IIT)"
+    source_ref: "ES-CT-BCN-ORPIMO · Art. 6.3 y Art. 14"
+    requires_project: true
+    requires_iit_coac_eac: true
+    requires_direccion_facultativa: true
+    requires_icio_tasa: true
+    requires_fianza_rcd: true
+    requires_cee_proyecto: false
+    plazo_habilitacion: "1 mes tras entrada con IIT favorable (COAC / EAC-EIC)"
+
+  LLICENCIA_OBRA_MAJOR:
+    label: "Llicència d'obres majors (régimen de licencia expresa)"
+    source_ref: "ES-CT-BCN-ORPIMO · Art. 6.4 y TRLUC Art. 187"
+    requires_project: true
+    requires_iit_coac_eac: true
+    requires_direccion_facultativa: true
+    requires_icio_tasa: true
+    requires_fianza_rcd: true
+    requires_cee_proyecto: true
+    plazo_habilitacion: "Resolución expresa municipal (plazo referencia 2–3 meses)"
+
+heritage_restrictions:
+  A:
+    name: "BCIN — Bé Cultural d'Interès Nacional"
+    forces_licencia_obra_mayor_on_envelope: true
+    forbids_external_sate: true
+    requires_patrimoni_dictamen: true
+    source_ref: "ES-CT-BCN-ORPIMO · Art. 22.1"
+  B:
+    name: "BCIL — Bé Cultural d'Interès Local"
+    forces_licencia_obra_mayor_on_envelope: true
+    forbids_external_sate: true
+    requires_patrimoni_dictamen: true
+    source_ref: "ES-CT-BCN-ORPIMO · Art. 22.1"
+  C:
+    name: "Bé d'Interès Urbanístic"
+    forces_licencia_obra_mayor_on_envelope: true
+    forbids_external_sate: true
+    requires_patrimoni_dictamen: true
+    source_ref: "ES-CT-BCN-ORPIMO · Art. 22.2"
+  D:
+    name: "Bé d'Interès Documental"
+    forces_licencia_obra_mayor_on_envelope: false
+    forbids_external_sate: false
+    requires_patrimoni_dictamen: false
+    source_ref: "ES-CT-BCN-ORPIMO · Art. 22.3"

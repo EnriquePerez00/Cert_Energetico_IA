@@ -1,0 +1,41 @@
+version: "1.0.0"
+domain: "ite"
+jurisdiction_code: "ES-CT"
+norm_id: "ES-CT-DECRET-67-2015"
+name: "Parámetros ITE y Certificado de Aptitud (Decret 67/2015 Catalunya)"
+
+mandatory_age_years: 45
+report_filing_validity_months: 4
+rehab_program_max_months: 12
+asbestos_check_max_build_year: 2002
+source_ref_obligation: "ES-CT-DECRET-67-2015 · Art. 5"
+
+aptitude_validity_by_deficiency:
+  sin_deficiencias:
+    label: "Apto"
+    validity_years: 10
+    requires_rehab_program: false
+    source_ref: "ES-CT-DECRET-67-2015 · Art. 14.1"
+  leves:
+    label: "Apto (deficiencias leves)"
+    validity_years: 10
+    requires_rehab_program: false
+    source_ref: "ES-CT-DECRET-67-2015 · Art. 14.1"
+  importantes:
+    label: "Apto provisional (deficiencias importantes)"
+    validity_years: 6
+    requires_rehab_program: true
+    verification_interval_years: 2
+    source_ref: "ES-CT-DECRET-67-2015 · Art. 14.2 y Art. 18"
+  graves:
+    label: "Apto cautelarmente (deficiencias graves con medidas cautelares)"
+    validity_years: 3
+    requires_rehab_program: true
+    verification_interval_years: 1
+    source_ref: "ES-CT-DECRET-67-2015 · Art. 14.3"
+  muy_graves:
+    label: "Apto cautelarmente / Denegación si sin medidas cautelares inmediatas"
+    validity_years: 3
+    requires_rehab_program: true
+    requires_immediate_municipal_notice: true
+    source_ref: "ES-CT-DECRET-67-2015 · Art. 9.4 y Art. 14.3-4"

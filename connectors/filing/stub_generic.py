@@ -5,7 +5,7 @@ from __future__ import annotations
 from uuid import uuid4
 
 from connectors.filing.base import FilingConnector, FilingValidationResult, SubmissionReceipt
-from core.models.expediente import ChecklistItem, Expediente
+from core.models.expediente import ChecklistItem, Expediente, TipoDocumento
 
 
 class GenericStubFilingConnector(FilingConnector):
@@ -21,6 +21,14 @@ class GenericStubFilingConnector(FilingConnector):
             blockers.append("Existen hallazgos críticos de auditoría sin resolver.")
         if not expediente.borrador_tecnico.technician_validated:
             blockers.append("Falta validación del técnico competente (HITL).")
+        acta_visita_firmada = bool(
+            expediente.paquete_registro.acta_visita_firmada
+            or any(d.doc_type == TipoDocumento.ACTA_VISITA for d in expediente.documentos)
+        )
+        if not acta_visita_firmada:
+            blockers.append(
+                "Falta Acta de Visita Presencial firmada por el cliente/representante y el técnico (art. 6.5 RD 390/2021)."
+            )
         if not expediente.paquete_registro.technician_signed:
             blockers.append("Falta firma electrónica del técnico competente (HITL).")
 
@@ -31,6 +39,13 @@ class GenericStubFilingConnector(FilingConnector):
                 label="Datos básicos estatales completos",
                 required=True,
                 completed=len(missing) == 0,
+            ),
+            ChecklistItem(
+                id="stub_acta_visita",
+                category="hitl",
+                label="Acta de visita presencial firmada por cliente y técnico (RD 390/2021, art. 6.5)",
+                required=True,
+                completed=acta_visita_firmada,
             ),
             ChecklistItem(
                 id="stub_hitl",
@@ -46,6 +61,7 @@ class GenericStubFilingConnector(FilingConnector):
             blocking_reasons=blockers,
             checklist=checklist,
             object_type=expediente.inmueble.objeto_registral or "unidad",
+            acta_visita_firmada=acta_visita_firmada,
         )
 
     def submit(self, expediente: Expediente) -> SubmissionReceipt:

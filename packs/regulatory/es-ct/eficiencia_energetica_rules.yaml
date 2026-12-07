@@ -1,0 +1,51 @@
+version: "1.0.0"
+domain: "eficiencia_energetica"
+jurisdiction_code: "ES-CT-BCN"
+norm_id: "ES-RD-390-2021"
+name: "Reglas Paramétricas de Eficiencia Energética (RD 390/2021 · CTE DB-HE Zona C2 · ICAEN)"
+
+inspection_max_age_days: 90
+inspection_source_ref: "ES-RD-390-2021 · Art. 6.5"
+
+registration_deadline_days: 30
+registration_source_ref: "ES-RD-390-2021 · Art. 6.6"
+
+validity_years:
+  default: 10
+  rating_G: 5
+  source_ref: "ES-RD-390-2021 · Art. 11"
+
+recognized_software:
+  obra_nueva_o_reforma_mayor:
+    allowed: ["HULC", "CYPETHERM HE Plus", "SG SAVE"]
+    preferred: "HULC / CYPETHERM HE Plus"
+    source_ref: "ES-RD-390-2021 · Art. 4 y ES-CTE-DB-HE · HE0 Art. 1"
+  edificio_existente:
+    allowed: ["CE3X", "CERMA", "HULC", "CYPETHERM HE Plus"]
+    preferred: "CE3X"
+    source_ref: "ES-RD-390-2021 · Art. 4"
+
+cte_db_he_c2_limits:
+  climate_zone: "C2"
+  envelope_reform_threshold_pct: 25.0
+  c_ep_nren_new_residential_kwh_m2: 32.0
+  c_ep_tot_new_residential_kwh_m2: 64.0
+  c_ep_nren_reform_residential_kwh_m2: 55.0
+  u_lim_muros_exterior: 0.49
+  u_lim_cubiertas: 0.40
+  u_lim_huecos: 2.10
+  he4_acs_renewable_min_pct: 70.0
+  he5_fv_min_surface_m2: 1000.0
+  source_ref: "ES-CTE-DB-HE · HE0 Art. 1 y HE1 Tabla 3.1.1.a"
+
+icaen_criteria:
+  max_attachment_mb: 15
+  fee_exempt_ratings: ["A"]
+  fee_half_discount_ratings: ["B"]
+  mandatory_thermal_bridges_check: true
+  thermal_bridges_items:
+    - "Encuentro fachada–forjado y cubierta"
+    - "Pilares integrados en fachada y esquinas"
+    - "Contorno de huecos (jambas, dinteles, alféizares)"
+    - "Cajas de persiana"
+  source_ref: "ES-CT-ICAEN-CRITERIOS · Art. 1, Art. 3 y Art. 4"

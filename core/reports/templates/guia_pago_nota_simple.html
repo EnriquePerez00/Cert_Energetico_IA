@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Guía de Solicitud Nota Simple — {{ expediente.id }}</title>
+  <style>
+    @page { size: A4; margin: 18mm; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; font-size: 12.5px; line-height: 1.5; padding: 20px; }
+    .container { max-width: 780px; margin: 0 auto; }
+    h1 { font-size: 18px; color: #92400e; border-bottom: 2px solid #f59e0b; padding-bottom: 6px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-top: 12px; }
+    .k { font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700; }
+    .v { font-size: 13px; color: #0f172a; font-weight: 600; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <span class="badge">TRÁMITE CON PAGO · EJECUTA EL USUARIO (COLEGIO DE REGISTRADORES)</span>
+    <h1>Guía de Solicitud de Nota Simple — Expediente {{ expediente.id }}</h1>
+    <p>Si no dispones de escritura de propiedad, puedes solicitar la Nota Simple directamente en la Sede Electrónica del Colegio de Registradores (~9,02 € + IVA) con estos datos precargados y subir después el PDF + justificante en el chat:</p>
+    <div class="grid">
+      <div><div class="k">Dirección</div><div class="v">{{ inmueble.direccion or '—' }}</div></div>
+      <div><div class="k">Municipio</div><div class="v">{{ inmueble.municipio }} ({{ inmueble.codigo_postal or '—' }})</div></div>
+      <div><div class="k">Referencia Catastral</div><div class="v mono">{{ inmueble.referencia_catastral or '—' }}</div></div>
+      <div><div class="k">Titular / Propietario</div><div class="v">{{ inmueble.titular_nombre or '—' }} {% if inmueble.titular_nif %}({{ inmueble.titular_nif }}){% endif %}</div></div>
+    </div>
+    <p style="margin-top:14px;"><strong>Sede oficial:</strong> <span class="mono">https://sede.registradores.org/site/home</span></p>
+  </div>
+</body>
+</html>

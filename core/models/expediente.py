@@ -260,18 +260,38 @@ class TramitePago(BaseModel):
 class CerramientoEnvolvente(BaseModel):
     """Cerramiento individual de la envolvente térmica para modelado CE3X/HULC."""
 
+    nombre: Optional[str] = None
     tipo: str = Field(
         ...,
-        description="fachada | medianera | cubierta | suelo | particion_interior",
+        description="fachada | medianera | cubierta | suelo | hueco | particion_interior",
     )
     orientacion: Optional[str] = Field(default=None, description="N | S | E | O | NE | NO | SE | SO")
     superficie_m2: Optional[float] = None
     superficie_huecos_m2: Optional[float] = None
     transmitancia_u_w_m2k: Optional[float] = None
+    factor_solar_g: Optional[float] = None
+    espesor_aislamiento_mm: Optional[float] = None
+    material: Optional[str] = None
     patron_sombras: Optional[str] = Field(
         default=None,
         description="voladizo | retranqueo | edificio_colindante | lamas | sin_sombras",
     )
+    source: str = "chat"
+    source_doc_id: Optional[str] = None
+
+
+class ZonaTermica(BaseModel):
+    """Zona térmica, estancia o unidad edificatoria extraída de CAD/BIM (IFC/DXF) o plano."""
+
+    nombre: str
+    uso: str = "Residencial"
+    planta: Optional[str] = None
+    superficie_util_m2: Optional[float] = None
+    altura_libre_m: Optional[float] = None
+    referencia_catastral_unidad: Optional[str] = None
+    acondicionada: bool = True
+    source: str = "cad_bim"
+    source_doc_id: Optional[str] = None
 
 
 class EquipoTermico(BaseModel):
@@ -303,6 +323,34 @@ class EquipoTermico(BaseModel):
     source_doc_id: Optional[str] = None
 
 
+class EstadoCampo(str, Enum):
+    VACIO = "vacio"
+    PROPUESTO = "propuesto"
+    VALIDADO = "validado"
+    CONFLICTO = "conflicto"
+
+
+def source_precedence(source: str) -> int:
+    """Jerarquía determinista de precedencia entre fuentes de datos CEE."""
+    src = (source or "").strip().lower()
+    if any(k in src for k in ("hitl", "technician", "tecnico")):
+        return 100
+    if any(k in src for k in ("chat_correction", "user_approved", "chat_slot_answer", "explicit_correction")):
+        return 90
+    if src.startswith("api:catastro") or any(
+        src.startswith(p)
+        for p in ("doc:catastro", "doc:recibo_ibi", "doc:escritura_nota_simple", "doc:xml_cee")
+    ):
+        return 80
+    if src.startswith("doc:") or src.startswith("api:google_maps"):
+        return 70
+    if src.startswith("chat"):
+        return 60
+    if src.startswith("inferred:"):
+        return 40
+    return 50
+
+
 class ProvenanceValue(BaseModel):
     """Dato estructurado con origen, fecha, confianza y estado de validación."""
 
@@ -311,6 +359,7 @@ class ProvenanceValue(BaseModel):
     updated_at: str = Field(default_factory=utc_now_iso)
     confidence: float = Field(default=0.8, ge=0.0, le=1.0)
     validated: bool = Field(default=False)
+    status: EstadoCampo = Field(default=EstadoCampo.PROPUESTO)
     needs_confirmation: bool = Field(default=False)
     confirmation_question: Optional[str] = None
     previous_values: list[dict[str, Any]] = Field(default_factory=list)
@@ -368,6 +417,8 @@ class InmuebleData(BaseModel):
         default=None, description="planta_intermedia | bajo | atico | unifamiliar"
     )
     plantas_sobre_rasante: Optional[int] = None
+    numero_viviendas: Optional[int] = None
+    zonas_termicas: list[ZonaTermica] = Field(default_factory=list)
     coordenadas_geo: Optional[str] = None
     croquis_catastral_url: Optional[str] = None
     uso_principal: Optional[str] = None
@@ -449,11 +500,16 @@ class InmuebleData(BaseModel):
         validated: bool = False,
         needs_confirmation: bool = False,
         confirmation_question: Optional[str] = None,
+        force_override: bool = False,
     ) -> Optional[dict[str, Any]]:
-        """Actualiza un campo respetando la regla de pizarra compartida.
+        """Actualiza un campo respetando la regla de pizarra compartida y precedencia de fuentes.
 
-        Si ya existe un valor distinto, registra el historial y devuelve un dict de conflicto
-        para que ConsistencyAuditorAgent lo evalúe, sin sobrescribir silenciosamente datos validados.
+        Si ya existe un valor distinto:
+          - Nunca sobrescribe datos validados por técnico salvo que `validated=True`.
+          - Respeta la jerarquía de precedencia (`source_precedence`): una fuente de menor
+            autoridad (ej. inferencia o chat genérico frente a Catastro/IBI) no sobrescribe
+            silenciosamente salvo `force_override=True` (corrección explícita del usuario).
+          - Registra el historial y devuelve un dict de conflicto para `ConsistencyAuditorAgent`.
         """
         existing = self.campos_provenance.get(field_name)
         conflict: Optional[dict[str, Any]] = None
@@ -467,7 +523,6 @@ class InmuebleData(BaseModel):
                 "new_source": source,
             }
             if existing.validated and not validated:
-                # Regla de coordinación: ningún agente sobrescribe datos validados
                 existing.previous_values.append(
                     {
                         "proposed_value": value,
@@ -479,6 +534,20 @@ class InmuebleData(BaseModel):
                 )
                 return conflict
 
+            if not validated and not force_override and source_precedence(source) < source_precedence(existing.source):
+                existing.previous_values.append(
+                    {
+                        "proposed_value": value,
+                        "source": source,
+                        "timestamp": utc_now_iso(),
+                        "confidence": confidence,
+                        "rejected_by_precedence": True,
+                    }
+                )
+                if confidence >= 0.70:
+                    existing.status = EstadoCampo.CONFLICTO
+                return conflict
+
             history = list(existing.previous_values)
             history.append(
                 {
@@ -488,21 +557,33 @@ class InmuebleData(BaseModel):
                     "confidence": existing.confidence,
                 }
             )
+            new_status = (
+                EstadoCampo.VALIDADO
+                if validated
+                else (EstadoCampo.PROPUESTO if (needs_confirmation or source.startswith("inferred:")) else EstadoCampo.VALIDADO if confidence >= 0.85 else EstadoCampo.PROPUESTO)
+            )
             self.campos_provenance[field_name] = ProvenanceValue(
                 value=value,
                 source=source,
                 confidence=confidence,
                 validated=validated,
+                status=new_status,
                 needs_confirmation=needs_confirmation,
                 confirmation_question=confirmation_question,
                 previous_values=history,
             )
         else:
+            new_status = (
+                EstadoCampo.VALIDADO
+                if validated
+                else (EstadoCampo.PROPUESTO if (needs_confirmation or source.startswith("inferred:")) else EstadoCampo.VALIDADO if confidence >= 0.85 else EstadoCampo.PROPUESTO)
+            )
             self.campos_provenance[field_name] = ProvenanceValue(
                 value=value,
                 source=source,
                 confidence=confidence,
                 validated=validated,
+                status=new_status,
                 needs_confirmation=needs_confirmation,
                 confirmation_question=confirmation_question,
             )
@@ -516,6 +597,34 @@ class InmuebleData(BaseModel):
         if field_name == "sistema_calefaccion" and value and not self.sistema_climatizacion:
             self.sistema_climatizacion = str(value)
         return conflict
+
+    def invalidate_catastro_derived_fields(self, *, keep_fields: Optional[set[str]] = None) -> list[str]:
+        """Invalida campos derivados de una finca/RC previa cuando el usuario corrige a otra dirección."""
+        keep = keep_fields or set()
+        derived_keys = (
+            "referencia_catastral",
+            "anio_construccion",
+            "superficie_construida_m2",
+            "uso_principal",
+            "plantas_sobre_rasante",
+            "coordenadas_geo",
+            "croquis_catastral_url",
+        )
+        invalidated: list[str] = []
+        for k in derived_keys:
+            if k in keep:
+                continue
+            prov = self.campos_provenance.get(k)
+            src = (prov.source if prov else "").lower()
+            if getattr(self, k, None) is not None and (
+                not prov or (not prov.validated and (src.startswith("api:") or src.startswith("inferred:")))
+            ):
+                setattr(self, k, None)
+                self.campos_provenance.pop(k, None)
+                invalidated.append(k)
+        if "anio_construccion" in invalidated:
+            self.normativa_termica_aplicable = None
+        return invalidated
 
     def mark_field_needs_confirmation(self, field_name: str, question: str) -> None:
         """Marca un campo como 'requiere confirmación' sin bloquear/fallar el pipeline."""
@@ -869,6 +978,8 @@ class PendingFieldRequest(BaseModel):
     proposed_value: Optional[Any] = None
     proposed_source: Optional[str] = None
     notified_in_chat: bool = False
+    ask_count: int = 0
+    deferred: bool = False
     created_at: str = Field(default_factory=utc_now_iso)
 
 
@@ -877,6 +988,7 @@ class Expediente(BaseModel):
 
     schema_version: str = "1.0.0"
     id: str = Field(default_factory=lambda: f"EXP-{uuid4().hex[:6].upper()}")
+    owner_id: Optional[str] = None  # Multiusuario: quien cre\u00f3/posee el expediente
     titulo: str = "Nuevo expediente CEE"
     persona_rol: str = Field(
         default="propietario",

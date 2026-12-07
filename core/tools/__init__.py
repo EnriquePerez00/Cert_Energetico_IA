@@ -6,6 +6,8 @@ from core.tools.case_state_mapper import CaseStateMapperTool, INMUEBLE_MAPPABLE_
 from core.tools.catastro_enrichment import CatastroEnrichmentResult, CatastroEnrichmentTool
 from core.tools.document_classifier import DocumentClassifierTool
 from core.tools.document_vault import DocumentVaultTool, StoredDocumentHandle
+from core.tools.knowledge_graph_tool import KnowledgeGraphQueryTool
+from core.tools.regulatory_library import RegulatoryLibraryTool
 from core.tools.multimodal_extractor import (
     ALTURA_LIBRE_RE,
     CATASTRO_RE,
@@ -30,6 +32,8 @@ def get_aggregator_tools_manifest() -> list[dict[str, str]]:
         MultimodalExtractorTool,
         CatastroEnrichmentTool,
         CaseStateMapperTool,
+        KnowledgeGraphQueryTool,
+        RegulatoryLibraryTool,
     ]
     return [{"name": t.name, "description": t.description} for t in tools]
 
@@ -46,7 +50,9 @@ __all__ = [
     "ESCALERA_PISO_RE",
     "ExtractionResult",
     "INMUEBLE_MAPPABLE_FIELDS",
+    "KnowledgeGraphQueryTool",
     "MultimodalExtractorTool",
+    "RegulatoryLibraryTool",
     "NIF_RE",
     "ORIENTACION_RE",
     "SURFACE_CONSTR_RE",

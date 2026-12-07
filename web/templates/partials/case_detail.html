@@ -6,6 +6,9 @@
         <span class="text-[11px] font-mono text-slate-400">{{ active_case.id }}</span>
         <h2 class="text-sm font-bold text-slate-900">{{ active_case.titulo }}</h2>
         <p class="text-xs text-slate-600 mt-0.5">{{ active_case.familia_label }}</p>
+        {% if active_case.tipologia_edificatoria.value != 'UNCLASSIFIED' %}
+          <p class="text-[11px] text-indigo-700 font-medium mt-0.5">Tipología KG: {{ active_case.tipologia_label }}</p>
+        {% endif %}
       </div>
       <span class="text-[11px] font-medium px-2.5 py-1 rounded-full border {{ status_badge_class(active_case.estado) }}">
         {{ active_case.estado.value }}
@@ -14,14 +17,14 @@
 
     {% if active_case.hallazgos_criticos_abiertos %}
       <div class="mt-2.5 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
-        <strong>Alerta de coherencia:</strong> {{ active_case.hallazgos_criticos_abiertos|length }} hallazgo(s) crítico(s) bloquean el registro. Revísalos en <em>Normativa y Casuística</em>.
+        <strong>Alerta de coherencia:</strong> {{ active_case.hallazgos_criticos_abiertos|length }} hallazgo(s) crítico(s) bloquean el registro.
       </div>
     {% endif %}
   </div>
 
-  <!-- Navegación de 3 pestañas (RF-01) -->
+  <!-- Navegación de pestañas -->
   <div class="flex border-b border-slate-200 gap-1" role="tablist">
-    {% for tab_id, tab_label in [('fases', 'Fases y Estado'), ('documentacion', 'Documentación'), ('normativa', 'Normativa y Casuística')] %}
+    {% for tab_id, tab_label in [('fases', 'Fases y Estado'), ('documentacion', 'Documentación')] %}
       <button
         type="button"
         role="tab"
@@ -34,8 +37,6 @@
         {{ tab_label }}
         {% if tab_id == 'documentacion' %}
           <span class="ml-1 text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full">{{ active_case.documentos|length }}</span>
-        {% elif tab_id == 'normativa' and active_case.hallazgos_criticos_abiertos %}
-          <span class="ml-1 text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded-full">{{ active_case.hallazgos_criticos_abiertos|length }}</span>
         {% endif %}
       </button>
     {% endfor %}
@@ -44,24 +45,91 @@
   <!-- PESTAÑA 1: Fases y Estado -->
   {% if active_tab == 'fases' %}
     <div class="space-y-3">
-      <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-        <div class="text-[10px] uppercase font-semibold text-slate-500">Siguiente acción requerida</div>
+      <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs">
+        <div class="text-[10px] uppercase font-bold text-emerald-800">Siguiente acción requerida</div>
         <div class="text-slate-900 font-medium mt-0.5">{{ active_case.next_action }}</div>
       </div>
 
       <!-- Línea de tiempo de las 5 fases -->
       <ol class="space-y-2.5">
+        {% set doc_tree = build_document_tree(active_case) %}
         {% for f in active_case.fases %}
-          <li class="p-2.5 rounded-lg border {% if f.status.value == 'completada' %}bg-emerald-50/50 border-emerald-200{% elif f.status.value == 'bloqueada' %}bg-rose-50/60 border-rose-200{% elif f.status.value == 'en_curso' %}bg-blue-50/50 border-blue-200{% else %}bg-white border-slate-200{% endif %}">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-semibold text-slate-800">{{ f.title }}</span>
-              <span class="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full
-                {% if f.status.value == 'completada' %}bg-emerald-100 text-emerald-800
-                {% elif f.status.value == 'bloqueada' %}bg-rose-100 text-rose-800
-                {% elif f.status.value == 'en_curso' %}bg-blue-100 text-blue-800
-                {% else %}bg-slate-100 text-slate-500{% endif %}">
-                {{ f.status.value }}
-              </span>
+          {% set phase_node = None %}
+          {% for node in doc_tree %}
+            {% if node.code == f.code %}
+              {% set phase_node = node %}
+            {% endif %}
+          {% endfor %}
+          <li class="p-2.5 rounded-lg border {% if f.status.value == 'completada' %}bg-emerald-50 border-emerald-200{% elif f.status.value == 'en_curso' %}bg-amber-50 border-amber-200{% else %}bg-rose-50 border-rose-200{% endif %}">
+            <!-- Cabecera: título + badge de estado + folder (solo si en_curso) -->
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-xs font-semibold text-slate-800 flex-1">{{ f.title }}</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full
+                  {% if f.status.value == 'completada' %}bg-emerald-100 text-emerald-800
+                  {% elif f.status.value == 'en_curso' %}bg-amber-100 text-amber-800
+                  {% else %}bg-rose-100 text-rose-800{% endif %}">
+                  {{ f.status.value }}
+                </span>
+                {% if f.status.value == 'en_curso' %}
+                  <details class="group">
+                    <summary class="cursor-pointer inline-flex items-center justify-center w-6 h-6 rounded bg-amber-100 hover:bg-amber-200 transition" title="Ver datos pendientes y generados">
+                      <svg class="w-4 h-4 text-amber-800" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/>
+                      </svg>
+                    </summary>
+                    <!-- Contenido desplegable -->
+                    <div class="mt-2 ml-2 p-2 rounded border border-amber-200 bg-white space-y-2 text-[11px]">
+                      {% if phase_node.inputs_pending %}
+                        <div>
+                          <div class="font-semibold text-amber-900">Pendiente de aportar ({{ phase_node.pending_count }}):</div>
+                          <ul class="mt-1 space-y-1 ml-2 text-slate-700">
+                            {% for inp in phase_node.inputs_pending %}
+                              <li class="flex items-start gap-1">
+                                <span class="text-amber-600 mt-0.5">•</span>
+                                <div class="min-w-0">
+                                  <div class="font-medium">{{ inp.name }}</div>
+                                  {% if inp.subtitle %}
+                                    <div class="text-[10px] text-slate-500 truncate">{{ inp.subtitle }}</div>
+                                  {% endif %}
+                                  {% if inp.awaiting_approval and inp.proposed_value %}
+                                    <div class="text-[10px] text-amber-700 mt-0.5">Propuesto: <span class="font-mono">{{ inp.proposed_value }}</span></div>
+                                  {% endif %}
+                                </div>
+                              </li>
+                            {% endfor %}
+                          </ul>
+                        </div>
+                      {% endif %}
+                      {% if phase_node.outputs %}
+                        <div>
+                          <div class="font-semibold text-emerald-900">Generado ({{ phase_node.output_count }}):</div>
+                          <ul class="mt-1 space-y-1 ml-2 text-slate-700">
+                            {% for out in phase_node.outputs %}
+                              <li class="flex items-start gap-1">
+                                <span class="text-emerald-600 mt-0.5">✓</span>
+                                <div class="min-w-0 flex-1">
+                                  {% if out.is_document and out.url %}
+                                    <a href="{{ out.url }}" target="_blank" rel="noopener" class="font-medium text-emerald-700 hover:text-emerald-900 underline truncate block">{{ out.name }}</a>
+                                  {% else %}
+                                    <div class="font-medium">{{ out.name }}</div>
+                                  {% endif %}
+                                  {% if out.subtitle %}
+                                    <div class="text-[10px] text-slate-500 truncate">{{ out.subtitle }}</div>
+                                  {% endif %}
+                                </div>
+                              </li>
+                            {% endfor %}
+                          </ul>
+                        </div>
+                      {% endif %}
+                      {% if not phase_node.inputs_pending and not phase_node.outputs %}
+                        <div class="text-slate-500 italic">Sin documentos o datos en esta fase.</div>
+                      {% endif %}
+                    </div>
+                  </details>
+                {% endif %}
+              </div>
             </div>
             <p class="text-[11px] text-slate-600 mt-1">{{ f.description }}</p>
             {% if f.blockers %}
@@ -82,6 +150,11 @@
           <form hx-post="/cases/{{ active_case.id }}/hitl/validate" hx-target="#chat-panel" hx-swap="outerHTML">
             <button type="submit" class="w-full text-xs px-2.5 py-2 rounded-md border font-medium transition {% if active_case.borrador_tecnico.technician_validated %}bg-emerald-50 border-emerald-300 text-emerald-800{% else %}bg-blue-600 border-blue-600 text-white hover:bg-blue-700{% endif %}">
               {% if active_case.borrador_tecnico.technician_validated %}✓ Visita técnica validada{% else %}1. Validar visita técnica (HITL){% endif %}
+            </button>
+          </form>
+          <form hx-post="/cases/{{ active_case.id }}/hitl/acta-visita" hx-target="#chat-panel" hx-swap="outerHTML">
+            <button type="submit" class="w-full text-xs px-2.5 py-2 rounded-md border font-medium transition {% if active_case.paquete_registro.acta_visita_firmada %}bg-emerald-50 border-emerald-300 text-emerald-800{% else %}bg-indigo-600 border-indigo-600 text-white hover:bg-indigo-700{% endif %}">
+              {% if active_case.paquete_registro.acta_visita_firmada %}✓ Acta de visita firmada{% else %}1b. Acreditar Acta firmada{% endif %}
             </button>
           </form>
           <form hx-post="/cases/{{ active_case.id }}/hitl/sign" hx-target="#chat-panel" hx-swap="outerHTML">
@@ -131,162 +204,166 @@
         {% endif %}
       </div>
 
-      <!-- Informes y Entregables (ICAEN + Cliente Final) -->
-      <div class="p-3 rounded-lg border border-slate-200 bg-white space-y-2">
-        <div class="text-xs font-semibold text-slate-800">Informes y Paquete de Presentación</div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <a href="/cases/{{ active_case.id }}/reports/icaen" target="_blank" class="text-center text-[11px] px-2.5 py-1.5 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-800 font-medium hover:bg-emerald-100">
-            Dossier ICAEN
-          </a>
-          <a href="/cases/{{ active_case.id }}/reports/cliente" target="_blank" class="text-center text-[11px] px-2.5 py-1.5 rounded-md border border-blue-200 bg-blue-50 text-blue-800 font-medium hover:bg-blue-100">
-            Informe Cliente
-          </a>
-          <a href="/cases/{{ active_case.id }}/reports/package.zip" class="text-center text-[11px] px-2.5 py-1.5 rounded-md border border-slate-300 bg-slate-50 text-slate-800 font-medium hover:bg-slate-100">
-            Descargar ZIP
-          </a>
+      <!-- Separación de Trámites CON Pago (Usuario) vs SIN Pago (Agente) -->
+      <div class="p-3 rounded-lg border border-amber-200 bg-amber-50/40 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-semibold text-amber-950">Trámites CON Pago (Ejecuta el Usuario)</div>
+          <form hx-post="/cases/{{ active_case.id }}/payments/TASA_ICAEN/propose" hx-target="#chat-panel" hx-swap="outerHTML">
+            <button type="submit" class="text-[11px] px-2.5 py-1 rounded bg-amber-500 text-slate-950 font-medium hover:bg-amber-400">
+              Proponer tasa en chat
+            </button>
+          </form>
         </div>
-      </div>
-    </div>
-
-  <!-- PESTAÑA 2: Documentación y Borrador Técnico -->
-  {% elif active_tab == 'documentacion' %}
-    <div class="space-y-4">
-      <!-- 4 Bloques mínimos del expediente CEE de vivienda -->
-      <div class="space-y-2.5">
-        <div class="flex items-center justify-between">
-          <div class="text-[11px] font-semibold uppercase text-slate-500">4 Bloques de Datos CEE (Vivienda)</div>
-          {% if active_case.inmueble.normativa_termica_aplicable %}
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">{{ active_case.inmueble.normativa_termica_aplicable }}</span>
-          {% endif %}
-        </div>
-
-        {% for block in active_case.vivienda_blocks %}
-          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-semibold text-slate-800">{{ block.title }}</span>
-              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded {% if block.pct == 100 %}bg-emerald-100 text-emerald-800{% elif block.pct > 0 %}bg-blue-100 text-blue-800{% else %}bg-slate-200 text-slate-600{% endif %}">
-                {{ block.filled }}/{{ block.total }} ({{ block.pct }}%)
-              </span>
-            </div>
-            <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-              <div class="h-full {% if block.pct == 100 %}bg-emerald-500{% else %}bg-blue-500{% endif %}" style="width: {{ block.pct }}%"></div>
-            </div>
-            <dl class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs pt-1">
-              {% for item in block['items'] %}
-                <div>
-                  <dt class="text-slate-400 text-[10px] flex items-center gap-1">
-                    <span>{{ item.label }}</span>
-                    {% if item.needs_confirmation %}
-                      <span class="text-[9px] px-1 rounded bg-amber-100 text-amber-800 font-semibold" title="{{ item.confirmation_question }}">Confirmar</span>
-                    {% endif %}
-                  </dt>
-                  <dd class="font-medium text-slate-800 truncate">
-                    {% if item.present %}
-                      {% if item.key == 'superficie_util_m2' %}{{ item.value }} m²
-                      {% elif item.key == 'altura_libre_m' %}{{ item.value }} m
-                      {% elif item.key == 'equipos_termicos' %}{{ item.value }} equipo(s)
-                      {% else %}{{ item.value }}{% endif %}
-                    {% else %}
-                      <span class="text-slate-400">—</span>
-                    {% endif %}
-                  </dd>
-                </div>
-              {% endfor %}
-            </dl>
-          </div>
-        {% endfor %}
-
-        {% if active_case.inmueble.equipos_termicos %}
-          <div class="p-2.5 rounded-lg bg-white border border-slate-200 space-y-1.5">
-            <div class="text-[10px] uppercase font-semibold text-slate-500">Equipos Térmicos Identificados (Placas)</div>
-            <ul class="space-y-1">
-              {% for eq in active_case.inmueble.equipos_termicos %}
-                <li class="text-[11px] text-slate-700 flex flex-wrap items-center gap-1.5">
-                  <span class="font-semibold text-slate-900">{{ eq.tipo_equipo }}</span>
-                  {% if eq.marca %}<span>{{ eq.marca }}</span>{% endif %}
-                  {% if eq.modelo %}<span class="font-mono text-[10px] bg-slate-100 px-1 rounded">{{ eq.modelo }}</span>{% endif %}
-                  {% if eq.potencia_nominal_kw %}<span class="text-emerald-700 font-medium">{{ eq.potencia_nominal_kw }} kW</span>{% endif %}
-                  {% if eq.combustible %}<span class="text-slate-500">· {{ eq.combustible }}</span>{% endif %}
-                  {% if eq.tecnologia %}<span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">{{ eq.tecnologia }}</span>{% endif %}
-                </li>
-              {% endfor %}
-            </ul>
-          </div>
-        {% endif %}
-      </div>
-
-      <!-- Sesión fotográfica guiada (2 minutos) -->
-      <div class="p-3 rounded-lg bg-emerald-50/50 border border-emerald-200 space-y-1.5">
-        <div class="text-[11px] font-semibold uppercase text-emerald-800">Sesión Fotográfica Guiada (2 min)</div>
-        <ul class="space-y-1">
-          {% for photo in active_case.guided_photo_checklist %}
-            <li class="flex items-start gap-2 text-xs">
-              <span>{% if photo.completed %}✅{% else %}📷{% endif %}</span>
-              <div class="min-w-0">
-                <div class="font-medium text-slate-800">{{ photo.title }}</div>
-                <div class="text-[10px] text-slate-500">{{ photo.hint }}</div>
-              </div>
-            </li>
-          {% endfor %}
-        </ul>
-      </div>
-
-      <!-- Documentos subidos -->
-      <div>
-        <div class="text-xs font-semibold text-slate-700 mb-2">Documentos Asociados ({{ active_case.documentos|length }})</div>
-        {% if active_case.documentos %}
+        {% if active_case.tramites_pago %}
           <div class="space-y-2">
-            {% for d in active_case.documentos %}
-              <div class="p-2.5 rounded-lg border border-slate-200 bg-white text-xs">
+            {% for tp in active_case.tramites_pago %}
+              <div class="p-2 rounded border border-amber-200 bg-white text-[11px] space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
-                  <div class="font-medium text-slate-900 truncate">{{ d.filename }}</div>
-                  <span class="text-[10px] px-2 py-0.5 rounded-full font-medium
-                    {% if d.validation_status.value == 'Válido' %}bg-emerald-100 text-emerald-800
-                    {% elif d.validation_status.value == 'Inconsistente' %}bg-rose-100 text-rose-800
-                    {% else %}bg-amber-100 text-amber-800{% endif %}">
-                    {{ d.validation_status.value }}
+                  <span class="font-semibold text-slate-800">{{ tp.concepto }} ({{ "%.2f"|format(tp.importe_eur) }} €)</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded font-semibold {% if tp.estado.value == 'COMPROBANTE_VALIDADO' or tp.estado.value == 'NO_APLICA_EXENTO' %}bg-emerald-100 text-emerald-800{% elif tp.estado.value == 'COMPROBANTE_RECHAZADO' %}bg-rose-100 text-rose-800{% else %}bg-amber-100 text-amber-800{% endif %}">
+                    {{ tp.estado.value }}
                   </span>
                 </div>
-                <div class="text-[11px] text-slate-500 mt-0.5">Tipo: {{ d.doc_type.value }} · Confianza: {{ (d.confidence * 100)|int }}%</div>
-                {% if d.extracted_fields %}
-                  <div class="mt-1.5 flex flex-wrap gap-1">
-                    {% for k, v in d.extracted_fields.items() %}
-                      <span class="text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded">{{ k }}: {{ v }}</span>
-                    {% endfor %}
-                  </div>
-                {% endif %}
-                {% if d.file_path %}
-                  <a href="/cases/{{ active_case.id }}/documents/{{ d.id }}/download" class="inline-block mt-1.5 text-[11px] text-emerald-700 hover:underline">Descargar archivo</a>
+                {% if tp.estado.value in ['ESPERANDO_COMPROBANTE', 'COMPROBANTE_RECHAZADO', 'PROPUESTO_CHAT'] %}
+                  <form hx-post="/cases/{{ active_case.id }}/payments/{{ tp.id }}/receipt" hx-target="#chat-panel" hx-swap="outerHTML" hx-encoding="multipart/form-data" class="flex items-center gap-1.5">
+                    <input type="file" name="receipt_file" required class="flex-1 text-[10px] text-slate-700" />
+                    <button type="submit" class="text-[10px] px-2 py-1 rounded bg-emerald-700 text-white font-medium hover:bg-emerald-800">Subir comprobante</button>
+                  </form>
+                {% elif tp.referencia_pago_nrc %}
+                  <div class="text-[10px] text-emerald-800">NRC: <span class="font-mono">{{ tp.referencia_pago_nrc }}</span> · SHA-256: <span class="font-mono">{{ (tp.comprobante_sha256 or '')[:12] }}…</span></div>
                 {% endif %}
               </div>
             {% endfor %}
           </div>
         {% else %}
-          <p class="text-xs text-slate-400 italic">Todavía no hay archivos adjuntos. Sube Catastro, escrituras, planos, facturas, fotos o XML desde el chat.</p>
+          <p class="text-[11px] text-amber-900/80">Los trámites sin pago (Catastro, ICAEN Open Data, Patrimonio) los ejecuta el agente. Los trámites con tasa se proponen en chat para que pagues tú y subas el comprobante.</p>
         {% endif %}
       </div>
 
-      <!-- Borrador técnico -->
-      {% if active_case.borrador_tecnico.estimated_rating %}
-        <div class="p-3 rounded-lg border border-slate-200 bg-white space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-slate-800">Borrador Técnico ({{ active_case.borrador_tecnico.software_target }})</span>
-            <span class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-600 text-white">Est. Letra {{ active_case.borrador_tecnico.estimated_rating }}</span>
-          </div>
-          <p class="text-[11px] text-slate-600">{{ active_case.borrador_tecnico.envelope_summary }}</p>
-          <p class="text-[11px] text-slate-600">{{ active_case.borrador_tecnico.installations_summary }}</p>
-          {% if active_case.borrador_tecnico.recommended_measures %}
-            <div class="pt-1 border-t border-slate-100">
-              <div class="text-[10px] uppercase font-semibold text-slate-500 mb-1">Medidas de mejora propuestas</div>
-              <ul class="space-y-1">
-                {% for m in active_case.borrador_tecnico.recommended_measures %}
-                  <li class="text-[11px] text-slate-700">• <strong>{{ m.title }}</strong> (ahorro ~{{ m.estimated_saving_pct|int }}%)</li>
-                {% endfor %}
-              </ul>
-            </div>
-          {% endif %}
+      <!-- Biblioteca de Templates e Informes para esta Actuación -->
+      {% set case_templates = evaluate_case_templates(active_case) %}
+      <div class="p-3 rounded-lg border border-slate-200 bg-white space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-semibold text-slate-800">Biblioteca de Templates (Actuación {{ active_case.familia.value }})</div>
+          <a href="/cases/{{ active_case.id }}/reports/package.zip" class="text-[11px] px-2.5 py-1 rounded-md border border-slate-300 bg-slate-50 text-slate-800 font-medium hover:bg-slate-100">
+            Descargar ZIP
+          </a>
         </div>
-      {% endif %}
+        <div class="space-y-1.5">
+          {% for tpl in case_templates %}
+            <div class="p-2 rounded border text-[11px] flex items-center justify-between gap-2 {% if not tpl.applies %}bg-slate-50 border-slate-200 opacity-60{% elif tpl.ready_to_render %}bg-emerald-50/50 border-emerald-200{% else %}bg-amber-50/40 border-amber-200{% endif %}">
+              <div class="min-w-0">
+                <div class="font-semibold text-slate-800 truncate">{{ tpl.nombre }}</div>
+                <div class="text-[10px] text-slate-500">
+                  <span class="font-mono">{{ tpl.template_file }}</span> · Firma: {{ tpl.firma_requerida }} · Datos: {{ tpl.filled_required }}/{{ tpl.total_required }} ({{ tpl.readiness_pct }}%)
+                  {% if not tpl.applies %} · <em>No aplica</em>{% endif %}
+                </div>
+              </div>
+              {% if tpl.applies %}
+                <div class="shrink-0 flex items-center gap-1">
+                  {% if tpl.template_file.endswith('.md') %}
+                    <a href="/cases/{{ active_case.id }}/reports/by-template/{{ tpl.template_id }}?format=md" class="text-[11px] px-2 py-1 rounded bg-slate-100 border border-slate-300 text-slate-800 hover:bg-slate-200 font-medium">
+                      MD
+                    </a>
+                  {% endif %}
+                  <a href="/cases/{{ active_case.id }}/reports/by-template/{{ tpl.template_id }}" target="_blank" class="text-[11px] px-2 py-1 rounded bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 font-medium">
+                    Abrir
+                  </a>
+                </div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+  <!-- PESTAÑA 2: Árbol Documental (Templates, Generados y Recibidos) -->
+  {% elif active_tab == 'documentacion' %}
+    {% set doc_tree = build_document_tree(active_case) %}
+    <div id="document-tree" class="space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <div class="text-xs font-semibold text-slate-800">Árbol Documental por Fase / Trámite</div>
+          <p class="text-[11px] text-slate-500">Templates a completar, documentos generados y archivos recibidos</p>
+        </div>
+        <a
+          href="/cases/{{ active_case.id }}/reports/package.zip"
+          class="shrink-0 text-[11px] px-2.5 py-1 rounded-md border border-slate-300 bg-slate-50 text-slate-800 font-medium hover:bg-slate-100 transition"
+        >
+          Descargar ZIP
+        </a>
+      </div>
+
+      <div class="space-y-2">
+        {% for node in doc_tree %}
+          <details open class="group rounded-lg border border-slate-200 bg-white overflow-hidden">
+            <summary class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-50/80 hover:bg-slate-100/70 cursor-pointer select-none list-none text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"></path>
+                </svg>
+                <span class="font-semibold text-slate-800 truncate">{{ node.title }}</span>
+              </div>
+              <span class="shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded {% if node.total_count > 0 and node.available_count == node.total_count %}bg-emerald-100 text-emerald-800{% elif node.available_count > 0 %}bg-amber-100 text-amber-800{% else %}bg-slate-200/70 text-slate-600{% endif %}">
+                {{ node.available_count }}/{{ node.total_count }}
+              </span>
+            </summary>
+
+            <div class="px-3 py-2 border-t border-slate-100">
+              {% if node['items'] %}
+                <ul class="border-l border-slate-200 ml-1.5 pl-3 space-y-1.5">
+                  {% for item in node['items'] %}
+                    <li class="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs transition {% if item.available %}bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/70{% else %}bg-slate-50/70 hover:bg-slate-100/70 border border-slate-200/70{% endif %}">
+                      <div class="flex items-center gap-2 min-w-0">
+                        {% if item.url %}
+                          <a
+                            href="{{ item.url }}"
+                            target="_blank"
+                            rel="noopener"
+                            title="{% if item.available %}Visualizar documento ({{ item.name }}){% else %}Previsualizar template ({{ item.name }}){% endif %}"
+                            aria-label="Visualizar {{ item.name }}"
+                            class="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded transition {% if item.available %}text-emerald-700 bg-emerald-100 hover:bg-emerald-200{% else %}text-slate-400 bg-slate-200/70 hover:text-slate-700 hover:bg-slate-200{% endif %}"
+                          >
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+                            </svg>
+                          </a>
+                        {% else %}
+                          <span
+                            title="Documento asociado sin archivo descargable"
+                            class="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded {% if item.available %}text-emerald-700 bg-emerald-100{% else %}text-slate-400 bg-slate-200/70{% endif %}"
+                          >
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+                            </svg>
+                          </span>
+                        {% endif %}
+
+                        <div class="min-w-0">
+                          {% if item.url %}
+                            <a href="{{ item.url }}" target="_blank" rel="noopener" class="block font-medium text-slate-800 hover:text-emerald-700 truncate">
+                              {{ item.name }}
+                            </a>
+                          {% else %}
+                            <div class="font-medium text-slate-800 truncate">{{ item.name }}</div>
+                          {% endif %}
+                          <div class="text-[10px] text-slate-500 font-mono truncate">{{ item.subtitle }}</div>
+                        </div>
+                      </div>
+
+                      <span class="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full {% if item.available %}bg-emerald-100 text-emerald-800{% else %}bg-amber-100 text-amber-800{% endif %}">
+                        {{ item.status_label }}
+                      </span>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <p class="text-[11px] text-slate-400 italic pl-2">Sin documentos asociados en esta fase.</p>
+              {% endif %}
+            </div>
+          </details>
+        {% endfor %}
+      </div>
     </div>
 
   <!-- PESTAÑA 3: Normativa y Casuística -->
@@ -349,6 +426,77 @@
           {% endfor %}
         </div>
       </div>
+
+      <!-- Knowledge Graph: Bloqueos Críticos Secuenciales (BLK-01..BLK-04) -->
+      {% if active_case.bloqueos_secuenciales %}
+        <div>
+          <div class="text-xs font-semibold text-slate-800 mb-2">
+            Bloqueos Administrativos Secuenciales ({{ active_case.bloqueos_activos|length }}/{{ active_case.bloqueos_secuenciales|length }} activos)
+          </div>
+          <div class="space-y-2">
+            {% for blk in active_case.bloqueos_secuenciales %}
+              <div class="p-2.5 rounded-lg border text-xs {% if blk.blocked %}bg-amber-50/70 border-amber-200{% else %}bg-emerald-50/70 border-emerald-200{% endif %}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-semibold text-slate-900">[{{ blk.id }}] {{ blk.title }}</span>
+                  <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full {% if blk.blocked %}bg-amber-200 text-amber-900{% else %}bg-emerald-200 text-emerald-900{% endif %}">
+                    {% if blk.blocked %}Bloqueado ({{ blk.target_module }}){% else %}Desbloqueado{% endif %}
+                  </span>
+                </div>
+                <p class="text-[11px] text-slate-700 mt-1">{{ blk.description }}</p>
+                {% if blk.missing_prerequisites %}
+                  <ul class="mt-1.5 space-y-0.5">
+                    {% for pre in blk.missing_prerequisites %}
+                      <li class="text-[11px] text-amber-900">• Pendiente: {{ pre }}</li>
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Knowledge Graph: Matriz de Actuaciones Técnicas por Tipología (Ex-Ante y Ex-Post) -->
+      {% if active_case.modulos_actuacion %}
+        <div>
+          <div class="text-xs font-semibold text-slate-800 mb-2">
+            Catálogo Modular de Actuaciones ({{ active_case.modulos_actuacion|length }} módulos · {{ active_case.tipologia_label }})
+          </div>
+          <div class="space-y-2">
+            {% for mod in active_case.modulos_actuacion %}
+              <div class="p-2.5 rounded-lg border border-slate-200 bg-white text-xs space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-slate-900">[{{ mod.module_code }}] {{ mod.short_title or mod.title }}</span>
+                  <div class="flex items-center gap-1">
+                    {% if mod.ex_ante_status != 'no_aplica' %}
+                      <span class="text-[10px] px-1.5 py-0.5 rounded font-medium {% if mod.ex_ante_status == 'completado' %}bg-emerald-100 text-emerald-800{% elif mod.ex_ante_status == 'bloqueado' %}bg-rose-100 text-rose-800{% else %}bg-blue-50 text-blue-800{% endif %}">
+                        Ex-Ante: {{ mod.ex_ante_status }}
+                      </span>
+                    {% endif %}
+                    {% if mod.ex_post_status != 'no_aplica' %}
+                      <span class="text-[10px] px-1.5 py-0.5 rounded font-medium {% if mod.ex_post_status == 'completado' %}bg-emerald-100 text-emerald-800{% elif mod.ex_post_status == 'bloqueado' %}bg-rose-100 text-rose-800{% else %}bg-indigo-50 text-indigo-800{% endif %}">
+                        Ex-Post: {{ mod.ex_post_status }}
+                      </span>
+                    {% endif %}
+                  </div>
+                </div>
+                {% if mod.ex_ante_summary %}
+                  <div class="text-[11px] text-slate-700"><strong>Ex-Ante:</strong> {{ mod.ex_ante_summary }}</div>
+                {% endif %}
+                {% if mod.ex_post_summary %}
+                  <div class="text-[11px] text-slate-700"><strong>Ex-Post:</strong> {{ mod.ex_post_summary }}</div>
+                {% endif %}
+                {% if mod.competent_technicians %}
+                  <div class="text-[10px] text-slate-500"><strong>Técnico:</strong> {{ mod.competent_technicians|join(' · ') }}</div>
+                {% endif %}
+                {% if mod.authorities %}
+                  <div class="text-[10px] text-slate-500"><strong>Organismos (CT):</strong> {{ mod.authorities|join(' · ') }}</div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
     </div>
   {% endif %}
 </div>

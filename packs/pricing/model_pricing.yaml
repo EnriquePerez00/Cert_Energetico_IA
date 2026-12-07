@@ -1,0 +1,68 @@
+# Tabla de precios de modelos LLM (input/output por 1M tokens)
+# Editable según cambios de tarifas de proveedores
+# Si un modelo no está aquí, coste estimado = $0 (no se rompe nada)
+
+pricing:
+  # Google Gemini (vía LiteLLM o genai directo)
+  gemini-3.8-flash:
+    provider: google
+    input_per_1m_usd: 0.075
+    output_per_1m_usd: 0.30
+    active: true
+
+  gemini-3.5-flash:
+    provider: google
+    input_per_1m_usd: 0.075
+    output_per_1m_usd: 0.30
+    active: true
+
+  gemini-3.1-flash-lite:
+    provider: google
+    input_per_1m_usd: 0.075
+    output_per_1m_usd: 0.30
+    active: true
+
+  gemini-2.5-flash:
+    provider: google
+    input_per_1m_usd: 0.075
+    output_per_1m_usd: 0.30
+    active: true
+
+  # OpenAI (vía LiteLLM)
+  gpt-5-mini:
+    provider: openai
+    input_per_1m_usd: 0.15
+    output_per_1m_usd: 0.60
+    active: true
+
+  gpt-4.1-mini:
+    provider: openai
+    input_per_1m_usd: 0.15
+    output_per_1m_usd: 0.60
+    active: true
+
+  gpt-4-turbo:
+    provider: openai
+    input_per_1m_usd: 10.0
+    output_per_1m_usd: 30.0
+    active: true
+
+  # Anthropic Claude (vía LiteLLM)
+  claude-haiku-5-5:
+    provider: anthropic
+    input_per_1m_usd: 0.80
+    output_per_1m_usd: 4.00
+    active: true
+
+  claude-sonnet-5-5:
+    provider: anthropic
+    input_per_1m_usd: 3.00
+    output_per_1m_usd: 15.00
+    active: true
+
+  # Modelos deterministas (coste $0)
+  deterministic:
+    provider: internal
+    input_per_1m_usd: 0.0
+    output_per_1m_usd: 0.0
+    active: true

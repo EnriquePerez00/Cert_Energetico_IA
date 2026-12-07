@@ -1,0 +1,437 @@
+# Biblioteca de Templates de Informes y Documentos CEE (Fase 1 + Separación Pago/Sin Pago)
+# Relaciona cada tipo de actuación (familia / condición) con el template que la construye,
+# el modo de gestión (SIN_PAGO_AGENTE vs CON_PAGO_USUARIO) y el mapeo exacto de campos del Expediente.
+
+version: "1.2.0"
+
+actuaciones:
+  A:
+    nombre: "Vivienda existente (venta / alquiler)"
+    normativa_ref: "RD 390/2021 · ICAEN Catalunya"
+    templates:
+      - "TPL_FICHA_CATASTRAL"
+      - "TPL_ACTA_VISITA"
+      - "TPL_GUIA_PAGO_TASA_ICAEN"
+      - "TPL_GUIA_PAGO_NOTA_SIMPLE"
+      - "TPL_DOSSIER_ICAEN"
+      - "TPL_DECLARACION_REPRESENTACION"
+      - "TPL_INFORME_CLIENTE"
+  B:
+    nombre: "Edificio o vivienda de obra nueva"
+    normativa_ref: "RD 390/2021 · CTE DB-HE · ICAEN Catalunya"
+    templates:
+      - "TPL_FICHA_CATASTRAL"
+      - "TPL_ACTA_VISITA"
+      - "TPL_GUIA_PAGO_TASA_ICAEN"
+      - "TPL_DOSSIER_ICAEN"
+      - "TPL_DECLARACION_REPRESENTACION"
+      - "TPL_INFORME_CLIENTE"
+  C:
+    nombre: "Reforma o ampliación mayor (>25% envolvente o >50 m²)"
+    normativa_ref: "RD 390/2021 · CTE DB-HE · Licencias Barcelona"
+    templates:
+      - "TPL_FICHA_CATASTRAL"
+      - "TPL_ACTA_VISITA"
+      - "TPL_GUIA_PAGO_TASA_ICAEN"
+      - "TPL_DOSSIER_ICAEN"
+      - "TPL_DECLARACION_REPRESENTACION"
+      - "TPL_INFORME_CLIENTE"
+  D:
+    nombre: "Edificio público (>250 m²)"
+    normativa_ref: "RD 390/2021 · Exhibición obligatoria etiqueta"
+    templates:
+      - "TPL_FICHA_CATASTRAL"
+      - "TPL_ACTA_VISITA"
+      - "TPL_GUIA_PAGO_TASA_ICAEN"
+      - "TPL_DOSSIER_ICAEN"
+      - "TPL_DECLARACION_REPRESENTACION"
+      - "TPL_INFORME_CLIENTE"
+  E:
+    nombre: "Edificio/local privado de pública concurrencia (>500 m²)"
+    normativa_ref: "RD 390/2021 · Exhibición obligatoria etiqueta"
+    templates:
+      - "TPL_FICHA_CATASTRAL"
+      - "TPL_ACTA_VISITA"
+      - "TPL_GUIA_PAGO_TASA_ICAEN"
+      - "TPL_DOSSIER_ICAEN"
+      - "TPL_DECLARACION_REPRESENTACION"
+      - "TPL_INFORME_CLIENTE"
+  F:
+    nombre: "Edificio completo sujeto a ITE / equivalente (>45 años)"
+    normativa_ref: "Decret 67/2015 Catalunya · ITE Barcelona · ICAEN"
+    templates:
+      - "TPL_FICHA_CATASTRAL"
+      - "TPL_ACTA_VISITA"
+      - "TPL_GUIA_PAGO_TASA_ICAEN"
+      - "TPL_DOSSIER_ICAEN"
+      - "TPL_DECLARACION_REPRESENTACION"
+      - "TPL_INFORME_CLIENTE"
+
+templates:
+  - id: "TPL_FICHA_CATASTRAL"
+    nombre: "Ficha de Consulta Catastral (D.G. Catastro)"
+    descripcion: "Resumen auditable de los datos no protegidos obtenidos vía API OVC del Catastro (sin pago, ejecutado por el agente)."
+    audiencia: "administracion"
+    modo_gestion: "SIN_PAGO_AGENTE"
+    administracion: "DGC_CATASTRO"
+    jurisdicciones: ["ES-CT", "ES-STATE"]
+    familias_aplicables: ["A", "B", "C", "D", "E", "F"]
+    condicion_aplicacion: null
+    template_file: "ficha_catastral.html"
+    output_filename_pattern: "00_ficha_catastral_{expediente_id}"
+    formatos_salida: ["html", "pdf"]
+    firma_requerida: "NONE"
+    incluir_en_zip: true
+    data_mapping:
+      - key: "referencia_catastral"
+        source_path: "inmueble.referencia_catastral"
+        required: true
+        description: "Referencia catastral (20 caracteres)"
+      - key: "direccion"
+        source_path: "inmueble.direccion"
+        required: true
+        description: "Dirección del inmueble"
+      - key: "superficie_construida_m2"
+        source_path: "inmueble.superficie_construida_m2"
+        required: false
+        description: "Superficie construida catastral (m²)"
+      - key: "anio_construccion"
+        source_path: "inmueble.anio_construccion"
+        required: true
+        description: "Año de construcción"
+      - key: "uso_principal"
+        source_path: "inmueble.uso_principal"
+        required: false
+        description: "Uso principal catastral"
+
+  - id: "TPL_ACTA_VISITA"
+    nombre: "Acta Formal de Visita Previa Presencial (RD 390/2021)"
+    descripcion: "Comprobante formal en Markdown (convertible a PDF) que firman el titular/morador y el técnico durante la inspección física conforme al art. 6.5 del RD 390/2021. Requisito previo obligatorio antes de solicitar el registro ante el ICAEN."
+    audiencia: "administracion"
+    modo_gestion: "SIN_PAGO_AGENTE"
+    administracion: "ICAEN"
+    jurisdicciones: ["ES-CT", "ES-STATE"]
+    familias_aplicables: ["A", "B", "C", "D", "E", "F"]
+    condicion_aplicacion: null
+    template_file: "acta_visita.md"
+    output_filename_pattern: "00b_acta_visita_presencial_{expediente_id}"
+    formatos_salida: ["md", "html", "pdf"]
+    firma_requerida: "FIRMA_CLIENTE_Y_TECNICO"
+    incluir_en_zip: true
+    data_mapping:
+      - key: "direccion"
+        source_path: "inmueble.direccion"
+        required: true
+        description: "Dirección completa del inmueble"
+      - key: "escalera_piso_puerta"
+        source_path: "inmueble.escalera_piso_puerta"
+        required: false
+        description: "Escalera, piso y puerta"
+      - key: "codigo_postal"
+        source_path: "inmueble.codigo_postal"
+        required: false
+        description: "Código postal del inmueble"
+      - key: "municipio"
+        source_path: "inmueble.municipio"
+        required: true
+        description: "Ciudad / municipio donde se firma el acta"
+      - key: "referencia_catastral"
+        source_path: "inmueble.referencia_catastral"
+        required: true
+        description: "Referencia catastral del inmueble (20 caracteres)"
+      - key: "tecnico_nombre"
+        source_path: "borrador_tecnico.technician_name"
+        required: true
+        description: "Nombre y apellidos del técnico certificador"
+      - key: "tecnico_nif"
+        source_path: "borrador_tecnico.technician_nif"
+        required: false
+        description: "NIF del técnico certificador"
+      - key: "tecnico_titulacion"
+        source_path: "borrador_tecnico.technician_qualification"
+        required: false
+        description: "Titulación habilitante del técnico (ej. Arquitecto Técnico / Ingeniero Industrial)"
+      - key: "tecnico_colegiado"
+        source_path: "borrador_tecnico.technician_collegiate_no"
+        required: true
+        description: "Número de colegiado del técnico certificador"
+      - key: "tecnico_colegio"
+        source_path: "borrador_tecnico.technician_college"
+        required: false
+        description: "Colegio profesional del técnico (ej. COAATTB / Enginyers BCN / COAC)"
+      - key: "titular_nombre"
+        source_path: "inmueble.titular_nombre"
+        required: true
+        description: "Nombre y apellidos del propietario o representante"
+      - key: "titular_nif"
+        source_path: "inmueble.titular_nif"
+        required: false
+        description: "NIF/NIE del propietario o representante"
+      - key: "interviniente_calidad"
+        source_path: "inmueble.interviniente_calidad"
+        required: false
+        description: "Calidad del interviniente (Propietario / Arrendatario / Administrador de fincas)"
+      - key: "fecha_visita"
+        source_path: "borrador_tecnico.inspection_date"
+        required: true
+        description: "Fecha de realización de la visita presencial (art. 6.5 RD 390/2021)"
+      - key: "hora_visita"
+        source_path: "borrador_tecnico.inspection_time"
+        required: false
+        description: "Hora de la visita presencial (ej. 10:30)"
+      - key: "sistema_acs"
+        source_path: "inmueble.sistema_acs"
+        required: false
+        description: "Sistema de Agua Caliente Sanitaria inspeccionado (ej. caldera de gas)"
+      - key: "sistema_climatizacion"
+        source_path: "inmueble.sistema_climatizacion"
+        required: false
+        description: "Sistema de climatización inspeccionado (ej. bomba de calor aire-aire)"
+      - key: "organismo_registro"
+        source_path: "paquete_registro.portal_name"
+        required: false
+        description: "Organismo autonómico competente ante el que surte efecto el acta"
+
+  - id: "TPL_GUIA_PAGO_TASA_ICAEN"
+    nombre: "Guía de Autoliquidación y Pago Tasa ICAEN"
+    descripcion: "Hoja de instrucciones con importe exacto y datos precargados para que el usuario abone la tasa en Tràmits gencat / ATC y suba el comprobante."
+    audiencia: "cliente_final"
+    modo_gestion: "CON_PAGO_USUARIO"
+    administracion: "ICAEN"
+    jurisdicciones: ["ES-CT"]
+    familias_aplicables: ["A", "B", "C", "D", "E", "F"]
+    condicion_aplicacion: "paquete_registro.fee_amount_eur > 0"
+    template_file: "guia_pago_tasa_icaen.html"
+    output_filename_pattern: "05_guia_pago_tasa_icaen_{expediente_id}"
+    formatos_salida: ["html", "pdf"]
+    firma_requerida: "NONE"
+    incluir_en_zip: false
+    data_mapping:
+      - key: "expediente_id"
+        source_path: "id"
+        required: true
+        description: "ID del expediente"
+      - key: "tasa_importe_eur"
+        source_path: "paquete_registro.fee_amount_eur"
+        required: true
+        description: "Importe efectivo a abonar (tras bonificación/exención)"
+      - key: "referencia_catastral"
+        source_path: "inmueble.referencia_catastral"
+        required: true
+        description: "Referencia catastral para autoliquidación"
+      - key: "titular_nombre"
+        source_path: "inmueble.titular_nombre"
+        required: true
+        description: "Titular / sujeto pasivo de la tasa"
+
+  - id: "TPL_GUIA_PAGO_NOTA_SIMPLE"
+    nombre: "Guía de Solicitud de Nota Simple (Registradores)"
+    descripcion: "Instrucciones con datos precargados para que el usuario solicite y abone la Nota Simple en el Colegio de Registradores si no dispone de escritura."
+    audiencia: "cliente_final"
+    modo_gestion: "CON_PAGO_USUARIO"
+    administracion: "REGISTRO_PROPIEDAD"
+    jurisdicciones: ["ES-CT", "ES-STATE"]
+    familias_aplicables: ["A", "B", "C", "D", "E", "F"]
+    condicion_aplicacion: "missing_titularidad"
+    template_file: "guia_pago_nota_simple.html"
+    output_filename_pattern: "06_guia_nota_simple_{expediente_id}"
+    formatos_salida: ["html", "pdf"]
+    firma_requerida: "NONE"
+    incluir_en_zip: false
+    data_mapping:
+      - key: "direccion"
+        source_path: "inmueble.direccion"
+        required: true
+        description: "Dirección postal del inmueble"
+      - key: "municipio"
+        source_path: "inmueble.municipio"
+        required: true
+        description: "Municipio del Registro de la Propiedad"
+      - key: "referencia_catastral"
+        source_path: "inmueble.referencia_catastral"
+        required: false
+        description: "Referencia catastral de apoyo"
+      - key: "titular_nombre"
+        source_path: "inmueble.titular_nombre"
+        required: true
+        description: "Titular registral"
+
+  - id: "TPL_DOSSIER_ICAEN"
+    nombre: "Dossier de Presentación Telemática (ICAEN)"
+    descripcion: "Expediente técnico-administrativo para solicitud de inscripción en el registro autonómico ICAEN (Tràmits gencat), con 5 controles pre-envío, evidencia PAdES, inventario SHA-256 y anexo de mejoras/uso."
+    audiencia: "administracion"
+    modo_gestion: "SIN_PAGO_AGENTE"
+    administracion: "ICAEN"
+    jurisdicciones: ["ES-CT", "ES-STATE"]
+    familias_aplicables: ["A", "B", "C", "D", "E", "F"]
+    condicion_aplicacion: null
+    template_file: "dossier_icaen.html"
+    output_filename_pattern: "01_dossier_presentacion_ICAEN_{expediente_id}"
+    formatos_salida: ["html", "pdf"]
+    firma_requerida: "QES_PAdES"
+    incluir_en_zip: true
+    data_mapping:
+      - key: "expediente_id"
+        source_path: "id"
+        required: true
+        description: "Identificador único del expediente CEE"
+      - key: "direccion"
+        source_path: "inmueble.direccion"
+        required: true
+        description: "Dirección postal completa del inmueble"
+      - key: "municipio"
+        source_path: "inmueble.municipio"
+        required: true
+        description: "Municipio del inmueble"
+      - key: "referencia_catastral"
+        source_path: "inmueble.referencia_catastral"
+        required: true
+        description: "Referencia catastral exacta (20 caracteres)"
+      - key: "superficie_util_m2"
+        source_path: "inmueble.superficie_util_m2"
+        required: true
+        description: "Superficie útil habitable en m²"
+      - key: "anio_construccion"
+        source_path: "inmueble.anio_construccion"
+        required: true
+        description: "Año de construcción del edificio"
+      - key: "titular_nombre"
+        source_path: "inmueble.titular_nombre"
+        required: true
+        description: "Nombre y apellidos o razón social del titular/promotor"
+      - key: "titular_nif"
+        source_path: "inmueble.titular_nif"
+        required: false
+        description: "NIF/NIE/CIF del titular"
+      - key: "calificacion_letra"
+        source_path: "borrador_tecnico.estimated_rating"
+        required: true
+        description: "Calificación energética obtenida (A–G)"
+      - key: "energia_primaria_kwh_m2"
+        source_path: "borrador_tecnico.primary_energy_kwh_m2"
+        required: true
+        description: "Consumo de energía primaria no renovable (kWh/m²·año)"
+      - key: "emisiones_co2_kg_m2"
+        source_path: "borrador_tecnico.co2_kg_m2"
+        required: true
+        description: "Emisiones de CO₂ (kg CO₂/m²·año)"
+      - key: "tecnico_nombre"
+        source_path: "borrador_tecnico.technician_name"
+        required: true
+        description: "Nombre del técnico competente habilitado"
+      - key: "tecnico_colegiado"
+        source_path: "borrador_tecnico.technician_collegiate_no"
+        required: false
+        description: "Número de colegiado del técnico"
+      - key: "tasa_importe_eur"
+        source_path: "paquete_registro.fee_amount_eur"
+        required: true
+        description: "Importe de la tasa autonómica ICAEN"
+      - key: "firma_evidencia"
+        source_path: "paquete_registro.signature_evidence"
+        required: false
+        description: "Evidencia criptográfica PAdES y SHA-256 del PDF firmado"
+      - key: "medidas_mejora"
+        source_path: "borrador_tecnico.recommended_measures"
+        required: false
+        description: "Anexo de medidas técnicas con ahorro, coste y retorno"
+      - key: "recomendaciones_uso"
+        source_path: "borrador_tecnico.usage_recommendations"
+        required: false
+        description: "Pautas de uso eficiente para inquilino/propietario"
+
+  - id: "TPL_INFORME_CLIENTE"
+    nombre: "Informe de Entrega al Cliente Final"
+    descripcion: "Documento divulgativo y operativo para propietario/inquilino tras el registro: escala visual A–G, nº de registro, vigencia legal (10 o 5 años), obligaciones en anuncio/contrato, aviso de cédula y plan de ahorro."
+    audiencia: "cliente_final"
+    modo_gestion: "SIN_PAGO_AGENTE"
+    administracion: "ICAEN"
+    jurisdicciones: ["ES-CT", "ES-STATE"]
+    familias_aplicables: ["A", "B", "C", "D", "E", "F"]
+    condicion_aplicacion: null
+    template_file: "informe_cliente.html"
+    output_filename_pattern: "02_informe_cliente_final_{expediente_id}"
+    formatos_salida: ["html", "pdf"]
+    firma_requerida: "NONE"
+    incluir_en_zip: true
+    data_mapping:
+      - key: "direccion"
+        source_path: "inmueble.direccion"
+        required: true
+        description: "Dirección del inmueble"
+      - key: "referencia_catastral"
+        source_path: "inmueble.referencia_catastral"
+        required: true
+        description: "Referencia catastral"
+      - key: "titular_nombre"
+        source_path: "inmueble.titular_nombre"
+        required: true
+        description: "Nombre del cliente/titular"
+      - key: "calificacion_letra"
+        source_path: "borrador_tecnico.estimated_rating"
+        required: true
+        description: "Letra de calificación energética (A–G)"
+      - key: "vigencia_max_anos"
+        source_path: "vigencia_max_anos"
+        required: true
+        description: "Vigencia legal del CEE (10 años general; 5 años si letra G)"
+      - key: "numero_registro_icaen"
+        source_path: "paquete_registro.submission_reference"
+        required: false
+        description: "Número de registro oficial del ICAEN"
+      - key: "codigo_etiqueta_oficial"
+        source_path: "paquete_registro.label_code"
+        required: false
+        description: "Código de verificación de la etiqueta oficial"
+      - key: "medidas_mejora"
+        source_path: "borrador_tecnico.recommended_measures"
+        required: false
+        description: "Plan priorizado de mejoras con retorno estimado"
+      - key: "recomendaciones_uso"
+        source_path: "borrador_tecnico.usage_recommendations"
+        required: false
+        description: "Consejos prácticos de uso eficiente"
+
+  - id: "TPL_DECLARACION_REPRESENTACION"
+    nombre: "Autorización / Declaración Responsable de Representación"
+    descripcion: "Documento formal mediante el cual el propietario/promotor autoriza a un tercero (técnico o gestor) a presentar el CEE ante el ICAEN y atender subsanaciones."
+    audiencia: "representacion"
+    modo_gestion: "SIN_PAGO_AGENTE"
+    administracion: "ICAEN"
+    jurisdicciones: ["ES-CT", "ES-STATE"]
+    familias_aplicables: ["A", "B", "C", "D", "E", "F"]
+    condicion_aplicacion: "inmueble.tramita_tercero == true"
+    template_file: "declaracion_representacion.html"
+    output_filename_pattern: "04_declaracion_representacion_{expediente_id}"
+    formatos_salida: ["html", "pdf"]
+    firma_requerida: "AES_REPRESENTACION"
+    incluir_en_zip: true
+    data_mapping:
+      - key: "titular_nombre"
+        source_path: "inmueble.titular_nombre"
+        required: true
+        description: "Nombre completo del propietario/promotor poderdante"
+      - key: "titular_nif"
+        source_path: "inmueble.titular_nif"
+        required: true
+        description: "NIF/NIE/CIF del propietario/promotor"
+      - key: "representante_autorizado"
+        source_path: "inmueble.representante_autorizado"
+        required: true
+        description: "Nombre o razón social del representante autorizado"
+      - key: "representante_nif"
+        source_path: "inmueble.representante_nif"
+        required: true
+        description: "NIF/CIF del representante autorizado"
+      - key: "direccion"
+        source_path: "inmueble.direccion"
+        required: true
+        description: "Dirección del inmueble objeto del CEE"
+      - key: "referencia_catastral"
+        source_path: "inmueble.referencia_catastral"
+        required: true
+        description: "Referencia catastral del inmueble"
+      - key: "organismo_registro"
+        source_path: "paquete_registro.portal_name"
+        required: true
+        description: "Organismo autonómico competente ante el que se autoriza el trámite"
