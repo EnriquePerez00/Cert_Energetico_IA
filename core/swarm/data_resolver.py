@@ -36,6 +36,12 @@ from core.tools.multimodal_extractor import (
     ORIENTACION_NORMALIZE,
     MultimodalExtractorTool,
 )
+from core.domain.parsers_registro import (
+    parse_telefono_es,
+    parse_email,
+    parse_fecha_relativa_o_iso,
+    parse_hora_hm,
+)
 
 
 PRIORITY_ORDER: list[str] = [
@@ -47,6 +53,9 @@ PRIORITY_ORDER: list[str] = [
     "anio_construccion",
     "altura_libre_m",
     "titular_nif",
+    # Contacto del propietario (opcionales)
+    "titular_telefono",
+    "titular_email",
     # Campos de visita (Fase 3: recogida remota) — se activan solo cuando estado == PENDIENTE_REVISION_TECNICA
     "sistema_constructivo",
     "tipo_ventanas",
@@ -55,6 +64,9 @@ PRIORITY_ORDER: list[str] = [
     "sistema_acs",
     "sistema_calefaccion",
     "orientacion",
+    # Cierre y fecha de visita (última pregunta)
+    "inspection_date",
+    "inspection_time",
 ]
 
 FIELD_SPECS: dict[str, dict[str, str]] = {
@@ -170,6 +182,34 @@ FIELD_SPECS: dict[str, dict[str, str]] = {
         "agent": "TechnicalCalcAgent",
         "reason": "Parámetro de cálculo CEE para ganancias solares y demanda energética conforme Art. 6.5.2 RD 390/2021.",
         "doc_hint": "Revisa la brújula en el proyecto o plano de situación.",
+    },
+    "titular_telefono": {
+        "label": "Teléfono del propietario / solicitante",
+        "question": "¿Cuál es el teléfono del propietario o solicitante? (Opcional, pero útil para avisos de visita: formato 6–9 + 8 dígitos)",
+        "agent": "DocumentIntakeAgent",
+        "reason": "Dato opcional para facilitar la coordinación de la visita presencial.",
+        "doc_hint": "",
+    },
+    "titular_email": {
+        "label": "Email del propietario / solicitante",
+        "question": "¿Cuál es el correo electrónico del propietario o solicitante? (Opcional, pero recomendado para notificaciones)",
+        "agent": "DocumentIntakeAgent",
+        "reason": "Dato opcional para comunicar cambios en el expediente y estado de la visita.",
+        "doc_hint": "",
+    },
+    "inspection_date": {
+        "label": "Fecha de la visita presencial",
+        "question": "¿Qué fecha coordinamos la visita presencial? (ej. 'mañana', '3 diciembre' o '2026-12-15')",
+        "agent": "DocumentIntakeAgent",
+        "reason": "Obligatoria según Art. 6.5 RD 390/2021: visita ≤ 90 días + acta presencial firmada. El pago y emisión del certificado quedan pendientes hasta confirmar la visita.",
+        "doc_hint": "",
+    },
+    "inspection_time": {
+        "label": "Hora de la visita presencial",
+        "question": "¿A qué hora? (ej. '10:30', '14:00')",
+        "agent": "DocumentIntakeAgent",
+        "reason": "Dato opcional para concretar la cita con el técnico competente.",
+        "doc_hint": "",
     },
 }
 BARE_NUMBER_RE = re.compile(
@@ -737,6 +777,7 @@ class CaseDataResolver:
             return captured
 
         inm = expediente.inmueble
+        draft = expediente.borrador_tecnico
         # Regla anti-bucle: si el usuario indica explícitamente que no sabe o difiere el dato,
         # marcamos el primer campo pendiente como diferido y avanzamos con el resto.
         if DEFER_FIELD_RE.search(user_message):
@@ -751,23 +792,47 @@ class CaseDataResolver:
             if req.awaiting_approval:
                 continue
             fname = req.field_name
-            if fname in already_extracted_fields or getattr(inm, fname, None) not in (None, ""):
+            # Para inmueble, verificar en inm; para borrador_tecnico, verificar en draft
+            if fname in already_extracted_fields:
                 continue
+            # Verificar existencia según destino del campo
+            if fname in ("inspection_date", "inspection_time"):
+                if getattr(draft, fname, None) not in (None, ""):
+                    continue
+            else:
+                if getattr(inm, fname, None) not in (None, ""):
+                    continue
             val = self._parse_direct_slot_value(fname, user_message, llm_client=llm_client)
             if val is not None:
-                inm.set_field_with_provenance(
-                    field_name=fname,
-                    value=val,
-                    source="chat_slot_answer",
-                    confidence=0.90,
-                )
+                # Enrutar según destino del campo
+                if fname in ("inspection_date", "inspection_time"):
+                    # Guardar en borrador_tecnico
+                    draft.set_field_with_provenance(
+                        field_name=fname,
+                        value=val,
+                        source="chat_slot_answer",
+                        confidence=0.90,
+                    )
+                else:
+                    # Guardar en inmueble
+                    inm.set_field_with_provenance(
+                        field_name=fname,
+                        value=val,
+                        source="chat_slot_answer",
+                        confidence=0.90,
+                    )
                 captured.append((fname, val))
                 if fname == "direccion" and expediente.titulo.startswith("Nuevo expediente"):
                     expediente.titulo = f"{val} ({inm.municipio})"
                 break
 
+        # Limpiar pending_field_requests: eliminar campos ya completados (en inm o draft)
         expediente.pending_field_requests = [
-            r for r in expediente.pending_field_requests if getattr(inm, r.field_name, None) in (None, "")
+            r for r in expediente.pending_field_requests
+            if (
+                (r.field_name in ("inspection_date", "inspection_time") and getattr(draft, r.field_name, None) in (None, ""))
+                or (r.field_name not in ("inspection_date", "inspection_time") and getattr(inm, r.field_name, None) in (None, ""))
+            )
         ]
         return captured
 
@@ -864,6 +929,22 @@ class CaseDataResolver:
             for cf in self._load_catalog_required_fields(expediente, tipo_certificado=tipo_certificado):
                 if cf not in effective_mandatory:
                     effective_mandatory.append(cf)
+        # Cuando el expediente entra en fase de visita (PENDIENTE_REVISION_TECNICA),
+        # añadir los campos obligatorios de envolvente e instalaciones (Art. 6.5.2 RD 390/2021)
+        elif expediente.estado == EstadoExpediente.PENDIENTE_REVISION_TECNICA:
+            visita_fields = [
+                "sistema_constructivo",
+                "tipo_ventanas",
+                "tipo_vidrio",
+                "protecciones_solares",
+                "sistema_acs",
+                "sistema_calefaccion",
+                "orientacion",
+                "inspection_date",  # Fecha de visita: última pregunta
+            ]
+            for vf in visita_fields:
+                if vf not in effective_mandatory:
+                    effective_mandatory.append(vf)
 
         # Regla de prerrequisitos: si Catastro está pendiente de aclarar dirección o planta/puerta,
         # diferimos referencia_catastral y anio_construccion porque se resolverán automáticamente al obtener ese dato.

@@ -1136,6 +1136,13 @@ class CaseOrchestratorAgent(BaseAgent):
                 op_lines.append(catastro_clarification_hint)
             elif interactive_lines:
                 op_lines.extend(interactive_lines)
+                # Añadir aviso de expectativas sobre pago y certificado cuando se pida fecha de visita
+                pending_inspection = any(r.field_name in ("inspection_date", "inspection_time") for r in exp.pending_field_requests)
+                if pending_inspection and exp.estado == EstadoExpediente.RECOPILACION_DOCUMENTAL:
+                    op_lines.append(
+                        "\n**Importante:** El pago de la tasa (12,90 €) y la emisión del certificado energético quedan pendientes "
+                        "hasta confirmar y realizar la visita presencial (dentro de 90 días según RD 390/2021)."
+                    )
             else:
                 suggestion = self._build_operational_suggestion(exp, final_context)
                 op_lines.append(suggestion or exp.next_action)
