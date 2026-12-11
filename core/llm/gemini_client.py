@@ -420,6 +420,7 @@ class GeminiClient:
             "- posicion_en_bloque: uno de ['planta_intermedia','bajo','atico','unifamiliar']\n"
             "- uso_principal: ej. 'Residencial', 'Comercial', 'Oficinas'\n"
             "- sistema_calefaccion, sistema_acs, sistema_refrigeracion, sistema_constructivo, tipo_ventanas, tipo_vidrio\n"
+             "- inspection_date: fecha en formato ISO o relativa (hoy, mañana, 2026-12-15)\n"
             "- is_correction: boolean\n"
             "- replace_address: boolean (true solo si el usuario cambia completamente a otra calle/finca distinta)\n"
             "- inferred_hypotheses: lista opcional de inferencias implícitas con alta probabilidad\n"

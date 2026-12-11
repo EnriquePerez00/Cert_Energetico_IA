@@ -3,6 +3,7 @@
 <!-- Header EnomIA -->
 <header class="h-14 bg-ink text-ink-foreground px-4 flex items-center justify-between shrink-0 border-b" style="border-color: var(--border);">
   <div class="flex items-center gap-3">
+    {% if not is_embed %}
     <!-- Logo EnomIA (SVG embebido) -->
     <svg viewBox="0 0 32 32" class="w-8 h-8 shrink-0" aria-hidden>
       <rect width="32" height="32" rx="7" style="fill: var(--ink);" />
@@ -14,6 +15,7 @@
       <h1 class="text-sm font-semibold tracking-tight leading-none">Enom<span style="color: var(--primary);">IA</span></h1>
       <p class="text-xs opacity-70">Certificados energéticos</p>
     </div>
+    {% endif %}
   </div>
   <div class="flex items-center gap-2">
     <button

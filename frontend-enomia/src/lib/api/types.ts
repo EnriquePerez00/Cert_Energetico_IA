@@ -65,6 +65,25 @@ export type Mensaje =
     })
   | (MensajeBase & { tipo: "fase"; fase: FaseId; completada: boolean; avanzada: boolean });
 
+export interface PerfilUsuario {
+  nif: string;
+  telefono: string;
+  numeroColegiado: string;
+  tituloHabilitante: string;
+  emailFacturacion: string;
+  facturaEmpresa: boolean;
+  razonSocial?: string;
+  cif?: string;
+  domicilioSocial?: string;
+  codigoPostal?: string;
+  municipioFiscal?: string;
+  provinciaFiscal?: string;
+  iban?: string;
+  dir3OrganoGestor?: string;
+  dir3UnidadTramitadora?: string;
+  dir3OficinaContable?: string;
+}
+
 export interface Usuario {
   id: string;
   nombre: string;
@@ -72,6 +91,7 @@ export interface Usuario {
   rol: "Administrador" | "Técnico certificador" | "Colaborador";
   iniciales: string;
   activos: number;
+  perfil?: PerfilUsuario;
 }
 
 export interface Expediente {

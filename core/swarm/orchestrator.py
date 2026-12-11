@@ -378,6 +378,9 @@ class CaseOrchestratorAgent(BaseAgent):
             force_override=is_correction,
         )
         
+        # Consolidar derivados después de commit (ej. direccion_componentes → escalera_piso_puerta)
+        _consolidate_escalera_piso_puerta_from_direccion_componentes(expediente, source_label=source_lbl)
+        
         # NUEVO: Procesar conflictos de duplicidad (cuando valor externo prevale sobre manual)
         # Generar propuestas de sustitución para valores que requieren validación del usuario
         if conflicts:
@@ -1717,6 +1720,81 @@ class CaseOrchestratorAgent(BaseAgent):
 
 
 # ============================================================================
+# Paso 2b: Consolidadores de datos (post-commit derivados)
+# ============================================================================
+
+def _consolidate_escalera_piso_puerta_from_direccion_componentes(expediente: Expediente, source_label: str = "consolidacion:direccion_componentes") -> None:
+    """
+    Si direccion_componentes tiene escalera/planta/puerta pero escalera_piso_puerta está vacío,
+    compone el string normalizado y lo guarda.
+    
+    Ejemplo: {escalera:'IZQ', planta:'05', puerta:'02'} → 'Esc. IZQ., 5º 2ª'
+    """
+    inm = expediente.inmueble
+    
+    # Si escalera_piso_puerta ya tiene valor, no sobrescribir
+    if inm.escalera_piso_puerta:
+        return
+    
+    # Extraer componentes
+    dc = inm.direccion_componentes or {}
+    escalera = str(dc.get("escalera") or "").strip() if dc.get("escalera") else None
+    planta = str(dc.get("planta") or "").strip() if dc.get("planta") else None
+    puerta = str(dc.get("puerta") or "").strip() if dc.get("puerta") else None
+    
+    if not (escalera or planta or puerta):
+        return
+    
+    # Componer el string normalizado (similar al formato en el test)
+    parts = []
+    if escalera:
+        # Normalizar escalera: IZQ -> IZQ, DER -> DER, A -> A, etc.
+        esc_norm = escalera.upper()
+        # Agregar punto si es una abreviatura común
+        if esc_norm in ("IZQ", "DER", "IZQDA", "DRCHA", "IZQUIERDA", "DERECHA"):
+            esc_norm = esc_norm[:3].upper() + "."  # IZQ. o DER.
+        parts.append(f"Esc. {esc_norm}")
+    if planta:
+        # Convertir planta a formato legible (ej. '05' → '5º', 'BJ' → 'Bajo')
+        planta_norm = planta.upper()
+        if planta_norm == "BJ":
+            parts.append("Bajo")
+        elif planta_norm == "AT":
+            parts.append("Ático")
+        else:
+            # Limpiar ceros a la izquierda y agregar símbolo ordinal
+            try:
+                p_int = int(planta_norm)
+                parts.append(f"{p_int}º")
+            except ValueError:
+                parts.append(f"{planta_norm}º")
+    
+    if puerta:
+        # Convertir puerta a formato legible (ej. '02' → '2ª')
+        puerta_norm = puerta.upper()
+        try:
+            # Si es número, convertir a string sin ceros a izq + ª
+            if puerta_norm.isdigit():
+                p_int = int(puerta_norm)
+                parts.append(f"{p_int}ª")
+            else:
+                # Si es letra, dejar tal cual + ª
+                parts.append(f"{puerta_norm}ª")
+        except (ValueError, AttributeError):
+            parts.append(f"{puerta_norm}ª")
+    
+    composed = ", ".join([parts[0]]) + (", " + " ".join(parts[1:]) if len(parts) > 1 else "")
+    
+    if composed:
+        inm.set_field_with_provenance(
+            field_name="escalera_piso_puerta",
+            value=composed,
+            source=source_label,
+            confidence=0.90,
+        )
+
+
+# ============================================================================
 # Paso 3: Mapa de traducción de campos a source_paths (chat -> bus canónico)
 # ============================================================================
 
@@ -1727,6 +1805,7 @@ CHAT_FIELD_TO_SOURCE_PATH = {
     "direccion": "inmueble.direccion",
     "direccion_componentes": "inmueble.direccion_componentes",
     "referencia_catastral": "inmueble.referencia_catastral",
+    "escalera_piso_puerta": "inmueble.escalera_piso_puerta",
     "titular_nombre": "inmueble.titular_nombre",
     "titular_nif": "inmueble.titular_nif",
     "titular_telefono": "inmueble.titular_telefono",
