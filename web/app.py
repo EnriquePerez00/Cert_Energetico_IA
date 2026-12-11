@@ -8,7 +8,10 @@ from pathlib import Path
 from typing import Optional
 
 import anyio
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, Cookie
+
+from fastapi.responses import RedirectResponse, Response
+
 
 logger = logging.getLogger("cert_energetico_ia.web")
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
@@ -18,6 +21,8 @@ from fastapi.templating import Jinja2Templates
 from core.models.expediente import EstadoExpediente, Expediente
 from core.models.user_profile import PerfilUsuario
 from core.storage.sqlite_store import SQLiteCaseStore
+from core.storage.auth_store import AuthStore
+
 from core.swarm.context_router import build_case_context
 from core.swarm.orchestrator import CaseOrchestratorAgent
 from core.models.context import set_case_context, set_user_context
@@ -33,6 +38,7 @@ def create_app(
     from core.llm.gemini_client import GeminiClient
 
     store = SQLiteCaseStore(data_dir=data_dir)
+    auth_store = AuthStore(db_path=store.db_path)  # Mismo DB que el case store
     # Conectar callback de telemetría
     llm = GeminiClient(enable_llm=enable_llm, telemetry_callback=store.telemetry.record_usage_event)
 
@@ -66,7 +72,9 @@ def create_app(
     orchestrator = CaseOrchestratorAgent(store=store, llm_client=llm)
 
     app.state.store = store
+    app.state.auth_store = auth_store
     app.state.orchestrator = orchestrator
+
     app.state.llm = llm
 
     def _status_badge_class(estado: EstadoExpediente) -> str:
@@ -238,5 +246,87 @@ def create_app(
         """Obtiene el perfil del usuario actual."""
         profile = store.get_user_profile()
         return {"id": profile.id, "nombre": profile.nombre, "role": profile.role}
+
+    # === Auth Endpoints ===
+
+    @app.post("/auth/login")
+    async def auth_login(request: Request, email: str = Form(...), password: str = Form(...)):
+        """Endpoint de login. Crea sesión y devuelve cookie con session_id."""
+        user = auth_store.verify_credentials(email, password)
+        if not user:
+            raise HTTPException(status_code=401, detail="Email o contraseña inválidos")
+        
+        # Crear sesión
+        session = auth_store.create_session(
+            user_id=user.id,
+            ip_address=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent", ""),
+            expires_in_hours=24
+        )
+        
+        # Devolver respuesta con cookie
+        response = RedirectResponse(url="/", status_code=303)
+        response.set_cookie(
+            key="session_id",
+            value=session.id,
+            max_age=24 * 3600,
+            secure=False,  # True en prod (HTTPS)
+            httponly=True,
+            samesite="lax"
+        )
+        return response
+
+    @app.post("/auth/register")
+    async def auth_register(request: Request, email: str = Form(...), password: str = Form(...), 
+                          display_name: str = Form(...)):
+        """Endpoint de registro. Crea usuario y sesión automáticamente."""
+        # Crear usuario
+        user = auth_store.create_user(email=email, password=password, display_name=display_name, role="tecnico")
+        if not user:
+            raise HTTPException(status_code=400, detail="Email ya registrado")
+        
+        # Crear sesión
+        session = auth_store.create_session(
+            user_id=user.id,
+            ip_address=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent", ""),
+            expires_in_hours=24
+        )
+        
+        # Devolver respuesta con cookie
+        response = RedirectResponse(url="/", status_code=303)
+        response.set_cookie(
+            key="session_id",
+            value=session.id,
+            max_age=24 * 3600,
+            secure=False,  # True en prod
+            httponly=True,
+            samesite="lax"
+        )
+        return response
+
+    @app.post("/auth/logout")
+    async def auth_logout(session_id: str = Cookie(None)):
+        """Logout: revocar sesión y limpiar cookie."""
+        if session_id:
+            auth_store.revoke_session(session_id)
+        
+        response = RedirectResponse(url="/login", status_code=303)
+        response.delete_cookie(key="session_id")
+        return response
+
+    @app.get("/auth/validate")
+    async def auth_validate(session_id: str = Cookie(None)):
+        """Validar si la sesión es válida. Devuelve usuario o 401."""
+        if not session_id:
+            raise HTTPException(status_code=401, detail="No session")
+        
+        user = auth_store.get_user_by_session(session_id)
+        if not user:
+            raise HTTPException(status_code=401, detail="Invalid or expired session")
+        
+        return {"user": user.model_dump(), "valid": True}
+
+    return app
 
 

@@ -28,6 +28,21 @@ export const Route = createFileRoute("/app/")({
     if (typeof s["q"] === "string" && s["q"]) out.q = s["q"];
     return out;
   },
+  beforeLoad: async () => {
+    // Validar que el usuario está autenticado
+    try {
+      const res = await fetch("/auth/validate", { credentials: "include" });
+      if (!res.ok) {
+        // Error - redirigir a login
+        window.location.href = "/login";
+        throw new Error("Not authenticated");
+      }
+    } catch (err) {
+      // Redirigir a login si hay error
+      window.location.href = "/login";
+      throw err;
+    }
+  },
   head: () => ({
     meta: [
       { title: "Expedientes \u00b7 EnomIA" },
