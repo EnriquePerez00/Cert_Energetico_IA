@@ -14,7 +14,7 @@ from fastapi.responses import RedirectResponse, Response
 
 
 logger = logging.getLogger("cert_energetico_ia.web")
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -362,7 +362,7 @@ def create_app(
             return _render_workspace_oob(request, exp, active_tab="fases", trigger_event="created")
         # Para peticiones fetch (AJAX) desde el frontend React, devolver JSON
         if request.headers.get("Accept") == "application/json":
-            return {"id": exp.id}
+            return JSONResponse({"id": exp.id})
         # Para navegación de formularios HTML tradicionales, redirigir
         return RedirectResponse(url=f"/?case_id={exp.id}", status_code=303)
 
