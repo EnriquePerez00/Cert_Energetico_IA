@@ -6,6 +6,8 @@ export default defineConfig({
   },
   vite: {
     server: {
+      port: 5174,
+      host: "127.0.0.1",
       proxy: {
         "/api": {
           target: process.env.BACKEND_URL || "http://localhost:8081",
@@ -23,3 +25,4 @@ export default defineConfig({
     },
   },
 });
+
