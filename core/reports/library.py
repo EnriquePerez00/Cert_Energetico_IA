@@ -278,6 +278,14 @@ _TEMPLATE_DOC_TYPES: dict[str, set[str]] = {
 }
 
 
+_DELIVERABLE_TEMPLATES: set[str] = {
+    "TPL_ACTA_VISITA",
+    "TPL_DOSSIER_ICAEN",
+    "TPL_INFORME_CLIENTE",
+    "TPL_DECLARACION_REPRESENTACION",
+}
+
+
 _FIELD_PHASE_MAP: dict[str, str] = {
     # F1: Alta y clasificación normativa
     "motivo_solicitud": "F1_ALTA_CLASIFICACION",
@@ -414,8 +422,17 @@ def _is_document_url(url: Optional[str]) -> bool:
     )
 
 
-def build_document_tree(expediente: Expediente) -> list[dict[str, Any]]:
+def build_document_tree(expediente: Expediente, only_deliverables: bool = False) -> list[dict[str, Any]]:
     """Construye un árbol agrupado por fase/trámite con templates, intermedios generados y documentos recibidos.
+    
+    Parámetros:
+    -----------
+    expediente : Expediente
+        El expediente a procesar.
+    only_deliverables : bool
+        Si True, filtra solo los templates que se firman o se entregan/registran (Acta, Dossier, Informe Cliente, Declaración, Informe Técnico, Justificante+Etiqueta).
+        Si False (default), incluye todos los templates, Borrador Técnico intermedio y documentos recibidos.
+        Útil para la pestaña "Documentación" vs la pestaña "Fases y Estado" (que usa el árbol completo en el desplegable).
     
     Cada nodo de fase incluye:
     - items: lista original (por compatibilidad con tests existentes)
@@ -435,6 +452,11 @@ def build_document_tree(expediente: Expediente) -> list[dict[str, Any]]:
     for tpl in evaluated:
         if not tpl.applies:
             continue
+        
+        # Si only_deliverables=True, filtrar solo templates de entregables
+        if only_deliverables and tpl.template_id not in _DELIVERABLE_TEMPLATES:
+            continue
+        
         phase_code = _TEMPLATE_PHASE_MAP.get(tpl.template_id, "F5_TRAMITACION_ETIQUETA")
         matched_doc = None
         for dt in _TEMPLATE_DOC_TYPES.get(tpl.template_id, set()):
@@ -472,18 +494,20 @@ def build_document_tree(expediente: Expediente) -> list[dict[str, Any]]:
             }
         )
 
-    for doc in expediente.documentos:
-        phase_items.setdefault("F2_INGESTA_AUDITORIA", []).append(
-            {
-                "kind": "received",
-                "name": doc.filename,
-                "subtitle": f"Recibido · {doc.doc_type.value}",
-                "available": True,
-                "status_label": doc.validation_status.value,
-                "url": f"/cases/{expediente.id}/documents/{doc.id}/download" if doc.file_path else None,
-                "is_document": doc.file_path is not None,
-            }
-        )
+    # Si only_deliverables=True, no incluir documentos recibidos (input del cliente)
+    if not only_deliverables:
+        for doc in expediente.documentos:
+            phase_items.setdefault("F2_INGESTA_AUDITORIA", []).append(
+                {
+                    "kind": "received",
+                    "name": doc.filename,
+                    "subtitle": f"Recibido · {doc.doc_type.value}",
+                    "available": True,
+                    "status_label": doc.validation_status.value,
+                    "url": f"/cases/{expediente.id}/documents/{doc.id}/download" if doc.file_path else None,
+                    "is_document": doc.file_path is not None,
+                }
+            )
 
     # Informe Técnico Editable (.docx Casos A/B/C) en Fase 3
     from core.reports.docx_generator import CASO_METADATA, build_informe_view_model
@@ -512,7 +536,7 @@ def build_document_tree(expediente: Expediente) -> list[dict[str, Any]]:
         },
     )
 
-    if expediente.borrador_tecnico.estimated_rating:
+    if expediente.borrador_tecnico.estimated_rating and not only_deliverables:
         bt_complete, bt_filled, bt_total = _borrador_tecnico_readiness(expediente)
         phase_items.setdefault("F3_BORRADOR_TECNICO_HITL", []).append(
             {
@@ -589,3 +613,73 @@ def build_document_tree(expediente: Expediente) -> list[dict[str, Any]]:
             }
         )
     return tree
+
+
+# ============================================================================
+# Paso 1c: Escritor canónico con provenance (Paso 1c del plan generalista)
+# ============================================================================
+
+def set_by_path(
+    expediente: Expediente,
+    source_path: str,
+    value: Any,
+    source: str,
+    confidence: float = 0.85,
+    validated: bool = False,
+    force_override: bool = False,
+) -> tuple[bool, Optional[dict[str, Any]]]:
+    """Escribe un valor en un expediente resolviendo la ruta source_path (ej. borrador_tecnico.inspection_date).
+    
+    Respeta la precedencia de fuentes y protección de datos validados mediante `set_field_with_provenance`.
+    
+    Args:
+        expediente: el expediente canónico.
+        source_path: ruta tipo "inmueble.direccion" o "borrador_tecnico.inspection_date" o "paquete_registro.fee_amount_eur".
+        value: el valor a escribir.
+        source: origen del dato (ej. "chat", "hitl", "api:catastro", etc.).
+        confidence: nivel de confianza (0.0–1.0).
+        validated: si True, es un dato validado por técnico (máxima precedencia).
+        force_override: si True, sobrescribe incluso si hay conflicto de precedencia.
+    
+    Returns:
+        (success, conflict_dict): success=True si se escribió OK; conflict_dict si hay conflicto de precedencia.
+    """
+    parts = source_path.split(".")
+    if len(parts) < 2:
+        return False, {"error": f"source_path inválido: {source_path}"}
+    
+    # Navegar al objeto contenedor y obtener el nombre del campo
+    container_path = ".".join(parts[:-1])
+    field_name = parts[-1]
+    
+    # Resolver el contenedor
+    container = expediente
+    for part in parts[:-1]:
+        if container is None:
+            return False, {"error": f"No se puede resolver {container_path}: {part} es None"}
+        if isinstance(container, dict):
+            container = container.get(part)
+        else:
+            container = getattr(container, part, None)
+    
+    if container is None:
+        return False, {"error": f"No se puede resolver contenedor {container_path}"}
+    
+    # Intentar usar set_field_with_provenance si existe
+    if hasattr(container, "set_field_with_provenance"):
+        conflict = container.set_field_with_provenance(
+            field_name=field_name,
+            value=value,
+            source=source,
+            confidence=confidence,
+            validated=validated,
+            force_override=force_override,
+        )
+        return conflict is None, conflict
+    else:
+        # Fallback: escribir directo (para campos sin provenance)
+        try:
+            setattr(container, field_name, value)
+            return True, None
+        except Exception as e:
+            return False, {"error": f"No se puede asignar {field_name} en {container_path}: {str(e)}"}

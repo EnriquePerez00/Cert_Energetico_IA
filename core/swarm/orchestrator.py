@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Optional
 
@@ -16,8 +17,11 @@ from core.models.expediente import (
     EstadoFase,
     Expediente,
     FamiliaEdificacion,
+    PendingSubstitutionProposal,
     utc_now_iso,
 )
+from core.models.telemetry import TurnEvent
+from core.models.context import get_user_context, get_case_context, get_turn_telemetry, clear_context
 from core.policy.loader import PolicyPackLoader
 from core.storage.sqlite_store import SQLiteCaseStore
 from core.swarm.base import BaseAgent
@@ -354,17 +358,66 @@ class CaseOrchestratorAgent(BaseAgent):
             if is_correction
             else ("chat_llm" if llm_extracted_keys else "chat")
         )
-        mapping = self.document_agent.mapper_tool.apply(
+        confidence = 0.92 if is_correction else (0.88 if llm_extracted_keys else 0.80)
+        
+        # Paso 3: Enrutar facts al bus canónico en lugar de mapper_tool
+        # Convertir extracted fields a facts (source_path, value, context) format
+        facts = []
+        for field_name, value in extracted.items():
+            source_path = CHAT_FIELD_TO_SOURCE_PATH.get(field_name)
+            if source_path:
+                facts.append((source_path, value, f"Chat: {field_name}"))
+        
+        # Enrutar all facts a través del bus canónico
+        conflicts = self._commit_canonical_facts(
             expediente,
-            extracted_fields=extracted,
-            source_label=source_lbl,
-            confidence=0.92 if is_correction else (0.88 if llm_extracted_keys else 0.80),
-            equipos=equipos,
-            replace_address=replace_address,
+            facts,
+            source=source_lbl,
+            confidence=confidence,
+            validated=False,
             force_override=is_correction,
         )
-        updated = list(mapping.applied_fields)
-        if mapping.equipos_added:
+        
+        # NUEVO: Procesar conflictos de duplicidad (cuando valor externo prevale sobre manual)
+        # Generar propuestas de sustitución para valores que requieren validación del usuario
+        if conflicts:
+            from core.models.expediente import PendingSubstitutionProposal
+            from core.swarm.data_resolver import format_substitution_proposals_suggestion
+            
+            for conflict in conflicts:
+                if (conflict.get("requires_user_validation") 
+                    and conflict.get("existing_is_external")
+                    and conflict["new_value"] != conflict["existing_value"]):
+                    
+                    # Crear propuesta de sustitución
+                    field_name = conflict["field"]
+                    label = INMUEBLE_MAPPABLE_FIELDS.get(field_name, {}).get("label", field_name)
+                    
+                    prop = PendingSubstitutionProposal(
+                        field_name=field_name,
+                        label=label,
+                        existing_value=conflict["existing_value"],
+                        existing_source=conflict["existing_source"],
+                        proposed_value=conflict["new_value"],
+                        proposed_source=conflict["new_source"],
+                        is_external_conflict=True,
+                        notified_in_chat=False,
+                    )
+                    expediente.pending_substitutions.append(prop)
+                    self.record_trace(
+                        expediente,
+                        action="substitution_proposal_created",
+                        summary=f"Propuesta de sustitución: {field_name} = {conflict['new_value']} (actual: {conflict['existing_value']} desde {conflict['existing_source']})",
+                    )
+        
+        # Mantener compatibilidad: registrar equipos (no están en bus aún)
+        # TODO: Paso 7a - Agregar equipos_termicos al bus canónico también
+        updated = [field_name for field_name in extracted.keys() 
+                   if CHAT_FIELD_TO_SOURCE_PATH.get(field_name)]
+        if equipos:
+            # Agregar equipos directamente (manejo legacy)
+            for equipo in equipos:
+                expediente.inmueble.add_or_update_equipo(equipo)
             updated.append("equipos_termicos")
 
         # Si el usuario corrigió explícitamente la dirección en el chat, cerrar posible alerta previa de discrepancia
@@ -700,6 +753,37 @@ class CaseOrchestratorAgent(BaseAgent):
         if suggestion and suggestion.lower() not in exp.next_action.lower():
             lines.append(f"**Sugerencia:** {suggestion}")
         return "\n".join(lines)
+    def _emit_turn_event(
+        self,
+        expediente_id: str,
+        user_message: str,
+        n_uploads: int,
+        agents_invoked: list[str],
+        wall_time_ms: float,
+    ) -> None:
+        """Emite un evento TurnEvent con telemetría acumulada del turno."""
+        try:
+            user_id = get_user_context() or "unknown"
+            case_id = get_case_context() or expediente_id
+            telemetry = get_turn_telemetry()
+            
+            turn_event = TurnEvent(
+                user_id=user_id,
+                case_id=case_id,
+                message_chars=len(user_message),
+                n_uploads=n_uploads,
+                agents_invoked=list(telemetry.get("agents", set())) or agents_invoked,
+                n_llm_calls=telemetry.get("n_llm_calls", 0),
+                total_tokens_turn=telemetry.get("total_tokens", 0),
+                total_cost_turn_usd=telemetry.get("total_cost_usd", 0.0),
+                wall_time_ms=wall_time_ms,
+            )
+            self.store.telemetry.record_turn_event(turn_event)
+        except Exception:
+            # Best-effort: no fallar si hay error en telemetría
+            pass
+
+
 
     def handle_turn(
         self,
@@ -707,6 +791,7 @@ class CaseOrchestratorAgent(BaseAgent):
         user_message: str = "",
         uploads: Optional[list[tuple[str, bytes, str]]] = None,
     ) -> OrchestratorTurnOutput:
+        t0_wall = time.perf_counter()
         exp = self.store.get(expediente_id)
         if not exp:
             raise KeyError(f"Expediente {expediente_id} no encontrado")
@@ -752,6 +837,27 @@ class CaseOrchestratorAgent(BaseAgent):
                     action="field_proposal_rejected",
                     summary="Propuestas descartadas por el usuario: "
                     + ", ".join(f"{k}={v} ({src})" for k, v, src in rejected_proposals),
+                )
+
+            # NUEVO: Procesar respuestas sobre propuestas de sustitución (Sí/No para duplicidades)
+            substitution_accepted, substitution_rejected = self.data_resolver.process_substitution_reply(
+                exp, user_message=user_message, llm_client=self.llm
+            )
+            if substitution_accepted:
+                self.record_trace(
+                    exp,
+                    action="substitution_proposal_accepted",
+                    summary="Sustituciones confirmadas por el usuario e incorporadas a BD: "
+                    + ", ".join(f"{k}={v} ({src})" for k, v, src in substitution_accepted),
+                )
+                # Agregar a approved_proposals para reporting consistente
+                approved_proposals.extend(substitution_accepted)
+            if substitution_rejected:
+                self.record_trace(
+                    exp,
+                    action="substitution_proposal_rejected",
+                    summary="Sustituciones descartadas (manteniendo valor externo): "
+                    + ", ".join(f"{k}={v} ({src})" for k, v, src in substitution_rejected),
                 )
 
             extracted_chat = self._extract_chat_facts(
@@ -893,6 +999,17 @@ class CaseOrchestratorAgent(BaseAgent):
             )
             self.store.save(exp)
             final_ctx = build_case_context(exp, trigger_event="chat_turn")
+            
+            # Emitir evento de turno con telemetría acumulada
+            wall_time_ms = (time.perf_counter() - t0_wall) * 1000
+            self._emit_turn_event(
+                expediente_id=exp.id,
+                user_message=user_message,
+                n_uploads=len(uploads),
+                agents_invoked=invoked,
+                wall_time_ms=wall_time_ms,
+            )
+            
             return OrchestratorTurnOutput(
                 expediente_id=exp.id,
                 estado_actual=exp.estado,
@@ -998,6 +1115,13 @@ class CaseOrchestratorAgent(BaseAgent):
             if exp.hallazgos_criticos_abiertos:
                 crit_titles = "; ".join(h.title for h in exp.hallazgos_criticos_abiertos[:2])
                 op_lines.append(f"**Atención:** {crit_titles}.")
+            elif exp.pending_substitutions:
+                # NUEVO: Mostrar propuestas de sustitución (duplicidades usuario vs. oficial)
+                from core.swarm.data_resolver import format_substitution_proposals_suggestion
+                result = format_substitution_proposals_suggestion(exp.pending_substitutions, max_items=1)
+                if result:
+                    sub_text, _ = result
+                    op_lines.append(sub_text)
             elif exp.campos_requieren_confirmacion:
                 confirm_items = exp.campos_requieren_confirmacion[:2]
                 if len(confirm_items) == 1:
@@ -1105,6 +1229,16 @@ class CaseOrchestratorAgent(BaseAgent):
         except Exception:
             pass
         self.store.save(exp)
+
+        # Emitir evento de turno con telemetría acumulada
+        wall_time_ms = (time.perf_counter() - t0_wall) * 1000
+        self._emit_turn_event(
+            expediente_id=exp.id,
+            user_message=user_message,
+            n_uploads=len(uploads),
+            agents_invoked=invoked,
+            wall_time_ms=wall_time_ms,
+        )
 
         return OrchestratorTurnOutput(
             expediente_id=exp.id,
@@ -1522,3 +1656,177 @@ class CaseOrchestratorAgent(BaseAgent):
         self.filing_agent.evaluate(exp)
         self._sync_state_machine(exp)
         return ok, self.store.save(exp)
+
+
+# ============================================================================
+# Paso 2: Punto centralizado de enrutamiento de hechos canónicos (Paso 2 del plan)
+# ============================================================================
+
+    def _commit_canonical_facts(
+        self,
+        expediente: Expediente,
+        facts: list[tuple[str, Any, str]],
+        source: str,
+        confidence: float = 0.85,
+        validated: bool = False,
+        force_override: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Enruta múltiples hechos validados hacia el bus canónico con provenance.
+    
+        Este método es el PUNTO ÚNICO DE ENTRADA para cualquier dato que venga del chat,
+        herramientas, formularios, HITL, etc. Centraliza:
+        - Normalización de valores (ej. fechas relativas, NIFs, altura)
+        - Escritura con `set_by_path` respetando precedencia
+        - Registro de conflictos para auditoría
+    
+        Args:
+            expediente: el expediente canónico.
+            facts: lista de (source_path, valor, contexto). Ej.
+                [("inmueble.altura_libre_m", 2.75, "De chat"), ...]
+            source: origen global (ej. "chat", "hitl", "technician_form", etc.).
+            confidence: confianza global (0.0-1.0).
+            validated: si True, el técnico validó estos datos explícitamente.
+            force_override: si True, sobrescribe incluso si hay conflicto de precedencia.
+    
+        Returns:
+            Lista de conflictos (diccionarios), vacía si todo OK.
+        """
+        from core.reports.library import set_by_path
+    
+        conflicts = []
+        for source_path, value, context in facts:
+            # Paso 7: Normalizar valores según tipo de campo
+            field_name = source_path.split('.')[-1]
+            normalized_value = DataNormalizer.normalize_field(field_name, value)
+            
+            # Escribir mediante el bus canónico
+            success, conflict = set_by_path(
+                expediente,
+                source_path,
+                normalized_value,
+                source=source,
+                confidence=confidence,
+                validated=validated,
+                force_override=force_override,
+            )
+        
+            if not success and conflict:
+                conflicts.append(conflict)
+    
+        return conflicts
+
+
+# ============================================================================
+# Paso 3: Mapa de traducción de campos a source_paths (chat -> bus canónico)
+# ============================================================================
+
+# Diccionario de mapeo: field_name → source_path
+# Estos son los campos que el chat puede extraer y deben redirigirse al bus
+CHAT_FIELD_TO_SOURCE_PATH = {
+    # Inmueble (bloque 1-4: administrativo, geometría, envolvente, instalaciones)
+    "direccion": "inmueble.direccion",
+    "direccion_componentes": "inmueble.direccion_componentes",
+    "referencia_catastral": "inmueble.referencia_catastral",
+    "titular_nombre": "inmueble.titular_nombre",
+    "titular_nif": "inmueble.titular_nif",
+    "titular_telefono": "inmueble.titular_telefono",
+    "titular_email": "inmueble.titular_email",
+    "superficie_util_m2": "inmueble.superficie_util_m2",
+    "superficie_construida_m2": "inmueble.superficie_construida_m2",
+    "altura_libre_m": "inmueble.altura_libre_m",
+    "anio_construccion": "inmueble.anio_construccion",
+    "orientacion": "inmueble.orientacion",
+    "sistema_constructivo": "inmueble.sistema_constructivo",
+    "tipo_ventanas": "inmueble.tipo_ventanas",
+    "tipo_vidrio": "inmueble.tipo_vidrio",
+    "protecciones_solares": "inmueble.protecciones_solares",
+    "sistema_acs": "inmueble.sistema_acs",
+    "sistema_calefaccion": "inmueble.sistema_calefaccion",
+    "sistema_refrigeracion": "inmueble.sistema_refrigeracion",
+    # Borrador técnico (visita/inspección)
+    "inspection_date": "borrador_tecnico.inspection_date",
+    "visit_data_complete": "borrador_tecnico.visit_data_complete",
+    # Paquete de registro (tasa/pago)
+    "fee_amount_eur": "paquete_registro.fee_amount_eur",
+}
+
+
+# ============================================================================
+# Paso 7: Normalizadores de datos para Paso 2a (_commit_canonical_facts)
+# ============================================================================
+
+class DataNormalizer:
+    """Normaliza valores de entrada según el tipo de campo (altura, NIF, fechas, etc)."""
+    
+    @staticmethod
+    def normalize_altura(value: Any) -> Optional[float]:
+        """Convierte '2,75m' o '2,75m²' a 2.75 (float).
+        
+        Guard: NO confundir m² (superficie) con m (altura lineal).
+        Si el valor viene con 'm²', ignorar el 'm' y parsear como altura.
+        """
+        if value is None:
+            return None
+        s = str(value).strip().lower()
+        # Remover 'm²' o 'm' del final
+        s = s.rstrip('m²').rstrip('m').rstrip()
+        # Remover espacios en blanco
+        s = s.replace(' ', '')
+        # Cambiar ',' decimal a '.'
+        s = s.replace(',', '.')
+        try:
+            return float(s)
+        except ValueError:
+            return None
+    
+    @staticmethod
+    def normalize_nif(value: Any) -> Optional[str]:
+        """Normaliza NIF: '12.345.678-A' -> '12345678A'."""
+        if value is None:
+            return None
+        s = str(value).strip().upper()
+        # Remover espacios, puntos, guiones
+        s = s.replace(' ', '').replace('.', '').replace('-', '')
+        # Validar formato: 8 dígitos + 1 letra
+        import re
+        if re.match(r'^[0-9]{8}[A-Z]$', s):
+            return s
+        return None
+    
+    @staticmethod
+    def normalize_fecha_relativa(value: Any) -> Optional[str]:
+        """Convierte 'hoy' -> date.today().isoformat(), 'mañana' -> tomorrow, etc."""
+        from datetime import date, timedelta
+        if value is None:
+            return None
+        s = str(value).strip().lower()
+        if s in ('hoy', 'today', 'today()', "d'avui"):
+            return date.today().isoformat()
+        if s in ('mañana', 'tomorrow', 'tomorrow()', "demaña"):
+            return (date.today() + timedelta(days=1)).isoformat()
+        if s in ('ayer', 'yesterday', 'yesterday()', 'ahir'):
+            return (date.today() - timedelta(days=1)).isoformat()
+        # Si ya es una fecha ISO (ej. '2026-12-09'), retornarla
+        try:
+            if 'T' in s:
+                return s[:10]  # Remover hora si la hay
+            if re.match(r'^\d{4}-\d{2}-\d{2}$', s):
+                return s
+        except:
+            pass
+        return value  # Retornar original si no es reconocible
+    
+    @staticmethod
+    def normalize_field(field_name: str, value: Any) -> Any:
+        """Dispatch a normalizador según nombre de campo."""
+        import re
+        
+        if 'altura' in field_name.lower():
+            return DataNormalizer.normalize_altura(value)
+        if 'nif' in field_name.lower():
+            return DataNormalizer.normalize_nif(value)
+        if 'date' in field_name.lower() or 'fecha' in field_name.lower():
+            return DataNormalizer.normalize_fecha_relativa(value)
+        
+        return value  # Sin normalización para otros campos
+

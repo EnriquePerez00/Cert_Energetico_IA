@@ -36,4 +36,7 @@ class PerfilUsuario(BaseModel):
     dir3_unidad_tramitadora: Optional[str] = Field(default="", description="Código DIR3 Unidad Tramitadora (si aplica)")
     dir3_oficina_contable: Optional[str] = Field(default="", description="Código DIR3 Oficina Contable (si aplica)")
 
+    # Título Habilitante
+    titulo_habilitante: Optional[str] = Field(default="", description="Título profesional habilitante (Ej. Ing. Telecomunicaciones, Arquitecto, Ingeniero Técnico, etc.)")
+
     updated_at: str = Field(default_factory=utc_now_iso)

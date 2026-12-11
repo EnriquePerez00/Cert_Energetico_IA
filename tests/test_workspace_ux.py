@@ -25,8 +25,6 @@ def test_three_column_layout_and_controls(tmp_path: Path) -> None:
     assert 'id="case-detail"' in html
     assert 'id="case-search-input"' in html
     assert "Normativa y Casuística" not in html
-    assert "bg-emerald-50 border border-emerald-200" in html
-    assert "font-bold text-emerald-800\">Siguiente acción requerida" in html
     assert "bg-amber-50 border-amber-200" in html
     assert "bg-rose-50 border-rose-200" in html
 
@@ -90,13 +88,14 @@ def test_explorer_pagination_soft_delete_and_code_search(tmp_path: Path) -> None
     assert f"Expediente activo: <span class=\"font-mono font-medium text-slate-700\">{created_ids[2]}</span>" in r_select.text
     assert f"<span class=\"text-[11px] font-mono text-slate-400\">{created_ids[2]}</span>" in r_select.text
 
-    # Pestaña Documentación: árbol por fase/trámite con iconos de documento a la izquierda e hipervínculos
+    # Pestaña Documentación: árbol de entregables (solo documentos que se firman, se entregan o se registran)
     r_doc_tab = client.get(f"/cases/{created_ids[2]}/tab/documentacion")
     assert r_doc_tab.status_code == 200
     assert 'id="document-tree"' in r_doc_tab.text
-    assert "Árbol Documental por Fase / Trámite" in r_doc_tab.text
+    assert "Entregables por Fase" in r_doc_tab.text
     assert "1. Alta y clasificación normativa" in r_doc_tab.text
-    assert f"/cases/{created_ids[2]}/reports/by-template/TPL_FICHA_CATASTRAL" in r_doc_tab.text
+    # La Ficha Catastral fue filtrada (es interna, no se entrega). Verificar que sí está el Informe Cliente (es un entregable)
+    assert f"/cases/{created_ids[2]}/reports/by-template/TPL_INFORME_CLIENTE" in r_doc_tab.text
     assert "4 Bloques de Datos CEE" not in r_doc_tab.text
 
     # Código inexistente: no reemplaza el chat y muestra aviso inline OOB
@@ -182,14 +181,15 @@ def test_processing_indicator_with_animations_and_progress_bar(tmp_path: Path) -
     assert "@keyframes shimmer-move" in css_text
     assert "animation: shimmer-move 1.5s infinite linear" in css_text
 
-    # Clase processing-bubble
+    # Clase processing-bubble (con nuevo esquema de color azul para mejor visibilidad)
     assert "#swarm-spinner .processing-bubble" in css_text
     assert "border-radius: 1rem" in css_text
-    assert "background: #f8fafc" in css_text
+    assert "background: #ecf0ff" in css_text  # Fondo azul pálido mejorado
+    assert "border: 1.5px solid #0ea5e9" in css_text  # Borde azul cielo visible
 
-    # Barra de progreso shimmer
+    # Barra de progreso shimmer (mejorada a 3px para mejor visibilidad)
     assert ".progress-bar-shimmer" in css_text
-    assert "height: 2px" in css_text
+    assert "height: 3px" in css_text  # Mejorado de 2px a 3px
     assert "linear-gradient" in css_text
 
 

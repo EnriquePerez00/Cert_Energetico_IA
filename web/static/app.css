@@ -26,24 +26,30 @@
   display: none;
 }
 
-.htmx-request #swarm-spinner.htmx-indicator {
-  display: flex;
+/* HTMX añade la clase htmx-request directamente al spinner cuando usa hx-indicator */
+#swarm-spinner.htmx-request {
+  display: flex !important;
 }
 
-/* Animación de los 3 puntos escalonada (efecto "typing") */
+/* Fallback: si un ancestro tiene htmx-request (ej: cambios en estructura DOM) */
+.htmx-request #swarm-spinner {
+  display: flex !important;
+}
+
+/* Animación de los 3 puntos escalonada (efecto "typing") - más pequeños */
 .typing-dots {
   display: inline-flex;
-  gap: 4px;
+  gap: 3px;
   align-items: center;
 }
 
 .typing-dots span {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 9999px;
-  background-color: #64748b;
+  background-color: #0ea5e9; /* Azul cielo, mucho más visible */
   animation: typing-bounce 1.2s infinite ease-in-out;
-  opacity: 0.4;
+  opacity: 0.6; /* Más opaco que antes (0.4) */
 }
 
 .typing-dots span:nth-child(2) {
@@ -57,10 +63,10 @@
 @keyframes typing-bounce {
   0%, 60%, 100% {
     transform: translateY(0);
-    opacity: 0.4;
+    opacity: 0.6;
   }
   30% {
-    transform: translateY(-5px);
+    transform: translateY(-3px);
     opacity: 1;
   }
 }
@@ -86,24 +92,26 @@
   display: inline-block;
   width: 1.2em;
   text-align: left;
+  color: #0ea5e9; /* Azul cielo, coherente con puntos */
+  font-weight: 500;
 }
 
-/* Barra de progreso indeterminada (shimmer / desplazamiento) */
+/* Barra de progreso indeterminada (shimmer / desplazamiento) - OCULTA */
 .progress-bar-shimmer {
-  display: block;
-  height: 2px;
+  display: none;
+  height: 3px; /* Más grueso para ser más visible */
   background: linear-gradient(
     90deg,
-    #cbd5e1 0%,
-    #e2e8f0 25%,
-    #cbd5e1 50%,
-    #e2e8f0 75%,
-    #cbd5e1 100%
+    #0ea5e9 0%,
+    #38bdf8 25%,
+    #0ea5e9 50%,
+    #38bdf8 75%,
+    #0ea5e9 100%
   );
   background-size: 200% 100%;
   animation: shimmer-move 1.5s infinite linear;
   margin-top: 6px;
-  border-radius: 1px;
+  border-radius: 2px;
 }
 
 @keyframes shimmer-move {
@@ -115,20 +123,21 @@
   }
 }
 
-/* Estilo de burbuja para el indicador de procesamiento */
+/* Estilo de burbuja para el indicador de procesamiento - SIMPLIFICADO */
 #swarm-spinner {
   margin-top: 4px;
+  scroll-margin-bottom: 100px; /* Garantizar que el spinner quede visible al scroll */
 }
 
 #swarm-spinner .processing-bubble {
   max-width: 300px;
-  padding: 12px 16px;
-  font-size: 13px;
-  line-height: 1.5;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  color: #64748b;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  background: transparent;
+  color: #0c4a6e; /* Texto azul oscuro, legible */
+  border: none;
+  box-shadow: none;
   display: inline-block;
   border-radius: 1rem;
   word-wrap: break-word;

@@ -274,6 +274,30 @@
   }
 
   /**
+   * Scroll robusto asíncrono para garantizar que el spinner sea visible.
+   * Se llama tras inyectar la burbuja del usuario.
+   * Usa requestAnimationFrame para permitir el repintado antes de hacer scroll.
+   */
+  function scrollChatToBottomRobust() {
+    const messages = document.getElementById("chat-messages");
+    const spinner = document.getElementById("swarm-spinner");
+    
+    if (!messages) return;
+
+    // Permitir que el navegador repinte tras inyectar burbuja + cambios de altura
+    requestAnimationFrame(() => {
+      // Scroll estándar primero
+      messages.scrollTop = messages.scrollHeight;
+      
+      // Luego, si existe el spinner, hacer scroll a él específicamente
+      // (garantiza que siempre sea visible, incluso si es pequeño)
+      if (spinner) {
+        spinner.scrollIntoView({ behavior: "smooth", block: "end" });
+      }
+    });
+  }
+
+  /**
    * Inyecta optimistically la burbuja del usuario en el chat.
    * Se llama al hacer submit del formulario antes de que HTMX lo procese.
    * El servidor devolverá el panel con la burbuja real, así que no habrá duplicados.
@@ -342,8 +366,8 @@
       renderSelectedFiles(fileInput);
     }
 
-    // Scroll al final
-    scrollChatToBottom();
+    // Scroll robusto al final (garantiza visibilidad del spinner)
+    scrollChatToBottomRobust();
   }
 
   function initChatDelegation() {
@@ -389,8 +413,16 @@
           submitBtn.disabled = true;
           submitBtn.setAttribute("aria-disabled", "true");
         }
-        // 3. Scroll para mostrar el indicador de procesamiento (burbuja con puntos animados + barra shimmer)
-        scrollChatToBottom();
+         
+         // 3. REFUERZO (Opción A): Forzar visibilidad del spinner manualmente
+         //    (por si la clase CSS no se activa por cambios en el árbol DOM)
+         const spinner = document.getElementById("swarm-spinner");
+         if (spinner) {
+           spinner.style.display = "flex";
+         }
+         
+         // 4. Scroll ROBUSTO para garantizar que el indicador de procesamiento sea visible
+        scrollChatToBottomRobust();
       }
     });
 
@@ -402,6 +434,13 @@
         if (submitBtn) {
           submitBtn.disabled = false;
           submitBtn.removeAttribute("aria-disabled");
+         
+         // REFUERZO (Opción A): Ocultar spinner en caso de error
+         //    (aunque el swap del panel lo reemplazará, esto cubre errores de red)
+         const spinner = document.getElementById("swarm-spinner");
+         if (spinner) {
+           spinner.style.display = "none";
+         }
         }
       }
     };

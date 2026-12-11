@@ -757,8 +757,10 @@ class CaseIntentRouter:
         raw = llm_client.generate_text(
             system_prompt=system_prompt,
             user_prompt=user_prompt,
+            model="gemini-3.1-flash-lite",
             agent_name="CaseOrchestratorAgent",
             complex_context=False,
+            light=True,
             max_output_tokens=220,
         )
         if not raw:

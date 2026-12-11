@@ -11,7 +11,7 @@ from core.models.expediente import utc_now_iso
 
 
 DEFAULT_JANO_MCP_USER = "cert-energetico-ia-swarm"
-DEFAULT_JANO_MCP_URL = "http://127.0.0.1:8000/mcp"
+DEFAULT_JANO_MCP_URL = "http://127.0.0.1:8000/mcp/"
 DEFAULT_JANO_STDIO_PYTHON = "/Users/I764690/Code_personal/Jano.IA/.venv/bin/python"
 
 
@@ -119,3 +119,29 @@ class McpFilingBundle(BaseModel):
         default="pending_external_mcp",
         description="pending_external_mcp | ready_for_mcp | completed",
     )
+
+
+class JanoMcpSimulationResult(BaseModel):
+    """Resultado auditable de una ejecución simulada (sin pago real) contra el servidor MCP Jano.IA."""
+
+    expediente_id: str
+    procedure_id: str
+    sia_code: Optional[str] = None
+    session_id: Optional[str] = None
+    preflight_ready: bool = False
+    preflight_issues: list[dict[str, Any]] = Field(default_factory=list)
+    payment_gate_reached: bool = False
+    stopped_before_payment: bool = False
+    payment_simulated: bool = False
+    calculated_fee_eur: float = 0.0
+    nrc_code: Optional[str] = None
+    commit_challenge_token: Optional[str] = None
+    final_status: str = "pending"
+    submission_reference: Optional[str] = None
+    expediente_number: Optional[str] = None
+    csv_code: Optional[str] = None
+    csv_verified: bool = False
+    verification_url: Optional[str] = None
+    label_code: Optional[str] = None
+    fecha_caducidad_cee: Optional[str] = None
+    steps_executed: list[dict[str, Any]] = Field(default_factory=list)

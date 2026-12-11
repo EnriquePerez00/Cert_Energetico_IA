@@ -281,11 +281,196 @@ def format_missing_data_suggestion(
     return f"Para ir avanzando, puedes facilitarme {items_str}."
 
 
+def format_substitution_proposals_suggestion(
+    pending_substitutions: list,  # list[PendingSubstitutionProposal]
+    *,
+    max_items: int = 1,
+) -> Optional[tuple[str, str]]:  # (text, field_name)
+    """Genera el texto de propuesta de sustitución para la primera propuesta pendiente.
+    
+    Retorna tupla (texto_naturalizado, field_name) o None si no hay propuestas.
+    """
+    if not pending_substitutions:
+        return None
+    
+    # Tomar solo la primera propuesta (mostrar de una en una)
+    prop = pending_substitutions[0]
+    
+    # Generar pregunta naturalizada
+    text = (
+        f"⚠️ **Posible duplicidad:** la **{_inline_label(prop.label).lower()}** ya consta como **{prop.existing_value}** "
+        f"(origen: {prop.existing_source}, fuente que prevalece). Me indicas **{prop.proposed_value}**.\n\n"
+        f"¿Sustituyo el valor oficial por **{prop.proposed_value}**?"
+    )
+    
+    return (text, prop.field_name)
+
+
+def _process_substitution_reply_impl(
+    expediente,  # Expediente
+    user_message: str,
+    llm_client=None,
+) -> tuple[list[tuple[str, Any, str]], list[tuple[str, Any, str]]]:
+    """Implementación interna de procesamiento de respuestas de sustitución (Sí/No).
+    
+    Retorna (accepted, rejected) donde cada tupla es (field_name, new_value, source).
+    """
+    from core.models.expediente import PendingSubstitutionProposal
+    
+    accepted: list[tuple[str, Any, str]] = []
+    rejected: list[tuple[str, Any, str]] = []
+    
+    text = user_message.strip()
+    pending_subs = [s for s in expediente.pending_substitutions if not s.notified_in_chat]
+    
+    if not text or not pending_subs:
+        return accepted, rejected
+    
+    is_yes = False
+    is_no = False
+    
+    # Detectar sí/no
+    if llm_client and llm_client.enabled and not AFFIRMATIVE_RE.match(text) and not NEGATIVE_RE.match(text):
+        raw = llm_client.generate_text(
+            system_prompt="Determina si el usuario acepta o rechaza la sustitución de un valor.\nDevuelve SOLO JSON: {\"decision\": \"approve\"|\"reject\"|\"other\"}",
+            user_prompt=f"PROPUESTA: {pending_subs[0].field_name}={pending_subs[0].proposed_value}\nRESPUESTA: {text}",
+            max_output_tokens=60,
+        )
+        if raw:
+            try:
+                cleaned_raw = re.sub(r"^```(?:json)?\\s*|\\s*```$", "", raw.strip(), flags=re.IGNORECASE | re.DOTALL)
+                dec = json.loads(cleaned_raw)
+                if dec.get("decision") == "approve":
+                    is_yes = True
+                elif dec.get("decision") == "reject":
+                    is_no = True
+            except Exception:
+                pass
+    
+    if not is_yes and not is_no:
+        is_yes = bool(AFFIRMATIVE_RE.match(text))
+        is_no = bool(NEGATIVE_RE.match(text))
+    
+    if not is_yes and not is_no:
+        return accepted, rejected
+    
+    sub = pending_subs[0]
+    inm = expediente.inmueble
+    
+    if is_yes:
+        # Aplicar la sustitución con force_override=True
+        # Esto hace que source="chat_correction" (prec. 90) supere al externo (prec. 80)
+        inm.set_field_with_provenance(
+            field_name=sub.field_name,
+            value=sub.proposed_value,
+            source="chat_correction",
+            confidence=0.95,
+            validated=True,  # Usuario validó explícitamente
+            force_override=True,
+        )
+        accepted.append((sub.field_name, sub.proposed_value, "chat_correction"))
+        sub.notified_in_chat = True
+        
+        # Resolver hallazgo asociado si existe
+        for h in expediente.hallazgos_auditoria:
+            if h.id.startswith("AUD-") and h.status == "abierto" and sub.field_name in (h.field_path or ""):
+                h.status = "resuelto"
+                h.resolution_note = "Usuario sustituyó el valor y validó el cambio en el chat."
+                break
+    
+    elif is_no:
+        # Descartar la propuesta, mantener el valor externo
+        rejected.append((sub.field_name, sub.proposed_value, sub.proposed_source))
+        sub.notified_in_chat = True
+    
+    # Limpiar propuestas ya notificadas
+    expediente.pending_substitutions = [s for s in expediente.pending_substitutions if not s.notified_in_chat]
+    
+    return accepted, rejected
+
+
+def process_substitution_reply(
+    expediente,  # Expediente
+    user_message: str,
+    llm_client=None,
+) -> tuple[list[tuple[str, Any, str]], list[tuple[str, Any, str]]]:
+    """Wrapper a nivel de módulo para mantener compatibilidad con importes externos (tests).
+    
+    Delega a la implementación interna _process_substitution_reply_impl.
+    """
+    return _process_substitution_reply_impl(expediente, user_message, llm_client)
+    
+    is_yes = False
+    is_no = False
+    
+    # Detectar sí/no
+    if llm_client and llm_client.enabled and not AFFIRMATIVE_RE.match(text) and not NEGATIVE_RE.match(text):
+        raw = llm_client.generate_text(
+            system_prompt="Determina si el usuario acepta o rechaza la sustitución de un valor.\nDevuelve SOLO JSON: {\"decision\": \"approve\"|\"reject\"|\"other\"}",
+            user_prompt=f"PROPUESTA: {pending_subs[0].field_name}={pending_subs[0].proposed_value}\nRESPUESTA: {text}",
+            model="gemini-3.1-flash-lite",
+            light=True,
+            max_output_tokens=60,
+        )
+        if raw:
+            try:
+                cleaned_raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip(), flags=re.IGNORECASE | re.DOTALL)
+                dec = json.loads(cleaned_raw)
+                if dec.get("decision") == "approve":
+                    is_yes = True
+                elif dec.get("decision") == "reject":
+                    is_no = True
+            except Exception:
+                pass
+    
+    if not is_yes and not is_no:
+        is_yes = bool(AFFIRMATIVE_RE.match(text))
+        is_no = bool(NEGATIVE_RE.match(text))
+    
+    if not is_yes and not is_no:
+        return accepted, rejected
+    
+    sub = pending_subs[0]
+    inm = expediente.inmueble
+    
+    if is_yes:
+        # Aplicar la sustitución con force_override=True
+        # Esto hace que source="chat_correction" (prec. 90) supere al externo (prec. 80)
+        inm.set_field_with_provenance(
+            field_name=sub.field_name,
+            value=sub.proposed_value,
+            source="chat_correction",
+            confidence=0.95,
+            validated=True,  # Usuario validó explícitamente
+            force_override=True,
+        )
+        accepted.append((sub.field_name, sub.proposed_value, "chat_correction"))
+        sub.notified_in_chat = True
+        
+        # Resolver hallazgo asociado si existe
+        for h in expediente.hallazgos_auditoria:
+            if h.id.startswith("AUD-") and h.status == "abierto" and sub.field_name in (h.field_path or ""):
+                h.status = "resuelto"
+                h.resolution_note = "Usuario sustituyó el valor y validó el cambio en el chat."
+                break
+    
+    elif is_no:
+        # Descartar la propuesta, mantener el valor externo
+        rejected.append((sub.field_name, sub.proposed_value, sub.proposed_source))
+        sub.notified_in_chat = True
+    
+    # Limpiar propuestas ya notificadas
+    expediente.pending_substitutions = [s for s in expediente.pending_substitutions if not s.notified_in_chat]
+    
+    return accepted, rejected
+
+
 class CaseDataResolver:
     """Coordina la verificación en el corpus disjunto del expediente, aprobación en chat y slot-filling."""
 
     def __init__(self, extractor: Optional[MultimodalExtractorTool] = None) -> None:
         self.extractor = extractor or MultimodalExtractorTool()
+
 
     def _parse_direct_slot_value(
         self,
@@ -451,6 +636,8 @@ class CaseDataResolver:
                     'Devuelve SOLO JSON válido: {"decision": "approve"|"reject"|"other", "all": true|false}'
                 ),
                 user_prompt=f"PROPUESTAS: {candidates_summary}\nRESPUESTA USUARIO: {text}",
+                model="gemini-3.1-flash-lite",
+                light=True,
                 max_output_tokens=60,
             )
             if raw:
@@ -523,6 +710,19 @@ class CaseDataResolver:
             if r.field_name not in handled_fields and getattr(inm, r.field_name, None) in (None, "")
         ]
         return approved, rejected
+
+    def process_substitution_reply(
+        self,
+        expediente: Expediente,
+        user_message: str,
+        llm_client: Optional[GeminiClient] = None,
+    ) -> tuple[list[tuple[str, Any, str]], list[tuple[str, Any, str]]]:
+        """Procesa respuestas del usuario sobre propuestas de sustitución (Sí/No).
+        
+        Delega a la función de módulo _process_substitution_reply_impl.
+        Retorna (accepted, rejected) donde cada tupla es (field_name, new_value, source).
+        """
+        return _process_substitution_reply_impl(expediente, user_message, llm_client)
 
     def capture_pending_answer(
         self,
@@ -842,3 +1042,50 @@ class CaseDataResolver:
                 lines.append(suggestion)
 
         return lines
+
+
+# ============================================================================
+# Paso 4: Integrar catalog.yaml + canonical_registry para campos requeridos
+# ============================================================================
+
+def get_required_fields_for_certificate_type(certificate_type: str = "CEE_EXISTENTE") -> list[str]:
+    """Obtiene los campos requeridos para un tipo de certificado desde catalog.yaml.
+    
+    Este método reemplazará la lista hardcodeada PRIORITY_ORDER.
+    Por ahora usa un fallback a PRIORITY_ORDER.
+    
+    TODO: Implementar lectura dinámica de packs/certificates/catalog.yaml
+    """
+    # Fallback a PRIORITY_ORDER por ahora
+    return PRIORITY_ORDER
+
+
+
+def _determine_current_phase(expediente):
+    """Determina la fase actual del expediente (intake | visita | cierre)."""
+    from core.models.expediente import EstadoExpediente
+    estado = expediente.estado
+    if estado == EstadoExpediente.RECOPILACION_DOCUMENTAL:
+        return "intake"
+    elif estado == EstadoExpediente.PENDIENTE_REVISION_TECNICA:
+        return "visita"
+    else:
+        return "cierre"
+
+
+def _filter_by_phase_then_order(fields, expediente, registry, defer_cierre=True):
+    """Filtra campos para la fase actual, opcionalmente diferiendo fase 'cierre'.
+    Si defer_cierre=True, NO incluye inspection_date hasta que no queden pendientes de fases anteriores.
+    """
+    result = []
+    cierre_fields = []
+    for field in fields:
+        field_def = registry.get_field(field) if hasattr(registry, "get_field") else None
+        field_phase = field_def.get("phase", "intake") if field_def else "intake"
+        if defer_cierre and field_phase == "cierre":
+            cierre_fields.append(field)
+        else:
+            result.append(field)
+    if defer_cierre and not result:
+        result.extend(cierre_fields)
+    return result

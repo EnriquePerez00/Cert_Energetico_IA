@@ -186,11 +186,13 @@ def build_informe_view_model(
         return "expediente" if has_val else "pendiente"
 
     # Datos técnico (borrador_tecnico -> PerfilUsuario -> overrides)
+    prof_title = ""
     prof_name = ""
     if user_profile:
         prof_name = f"{user_profile.nombre} {user_profile.apellidos}".strip()
+        prof_title = user_profile.titulo_habilitante or ""
     tech_name = _get("tecnico_nombre", draft.technician_name or prof_name)
-    tech_qual = _get("tecnico_titulacion", draft.technician_qualification or "")
+    tech_qual = _get("tecnico_titulacion", draft.technician_qualification or prof_title or "")
     tech_col_parts = [p for p in [draft.technician_college, draft.technician_collegiate_no or (user_profile.numero_colegiado if user_profile else "")] if p]
     tech_college = _get("tecnico_colegio_num", " · ".join(tech_col_parts))
     prof_contact_parts = []

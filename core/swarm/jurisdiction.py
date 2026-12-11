@@ -527,13 +527,14 @@ class JurisdictionPolicyAgent(BaseAgent):
         if trigger:
             expediente.disparador = trigger
 
-        # Sincronizar motivo_solicitud si ya conocemos familia/disparador para no volver a pedirlo en chat
+        # Sincronizar motivo_solicitud si ya conocemos familia/disparador
+        # CAMBIO: NO usar "venta_alquiler" compuesto. Si es ambiguo, dejar None para que el chat lo pregunte.
         if not expediente.inmueble.motivo_solicitud and fam != FamiliaEdificacion.NO_CLASIFICADA:
             motivo_by_fam = {
                 FamiliaEdificacion.A_VIVIENDA_EXISTENTE: (
                     "alquiler"
                     if trigger and "alquiler" in trigger.lower()
-                    else ("venta" if trigger and ("venta" in trigger.lower() or "compraventa" in trigger.lower()) else "venta_alquiler")
+                    else ("venta" if trigger and ("venta" in trigger.lower() or "compraventa" in trigger.lower()) else None)
                 ),
                 FamiliaEdificacion.B_OBRA_NUEVA: "obra_nueva",
                 FamiliaEdificacion.C_REFORMA_AMPLIACION: "reforma",

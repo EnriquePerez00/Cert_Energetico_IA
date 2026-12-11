@@ -1,0 +1,45 @@
+version: "1.0.0"
+
+parsers:
+  motivo_solicitud: {type: enum, values: [alquiler, venta, obra_nueva, reforma, ite, vut]}
+  referencia_catastral: {type: regex, regex: '^[0-9A-Z]{20}$'}
+  nif: {type: regex, regex: '^[0-9]{8}[A-Z]$'}
+  direccion: {type: text, min_length: 5, max_length: 110}
+  escalera_piso_puerta: {type: text, max_length: 35}
+  titular_nombre: {type: text, min_length: 1, max_length: 70}
+  telefono_es: {type: regex, regex: '^[6789]\d{8}$'}
+  email: {type: regex, regex: '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'}
+  numero_positivo: {type: float, min: 10.0, max: 50000.0}
+  numero_positivo_altura: {type: float, min: 1.8, max: 12.0}
+  anio: {type: int, min: 1800, max: 2030}
+  orientacion: {type: enum, values: [N, S, E, O, NE, NO, SE, SO]}
+  texto_libre: {type: text}
+  fecha_relativa_o_iso: {type: date, accept_relative: true}
+  hora_hm: {type: time, regex: '^([01]\d|2[0-3]):([0-5]\d)$'}
+
+phases:
+  intake: {name: Recopilación, sequence: 1}
+  visita: {name: Visita, sequence: 2}
+  cierre: {name: Cierre, sequence: 3}
+
+fields:
+  - {key: motivo_solicitud, source_path: inmueble.motivo_solicitud, label: "Uso/Destino", phase: intake, required: true, chat: {question: "¿Para qué?", agent: JurisdictionPolicyAgent, parser: motivo_solicitud}, inference: {allow_default: false, confirm_if_inferred: true}, appears_in: [informe_tecnico]}
+  - {key: direccion, source_path: inmueble.direccion, label: "Dirección", phase: intake, required: true, chat: {question: "¿Dirección?", agent: ConsistencyAuditorAgent, parser: direccion}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: escalera_piso_puerta, source_path: inmueble.escalera_piso_puerta, label: "Escalera/Planta/Puerta", phase: intake, required: true, required_when: {familia: [A, B]}, chat: {question: "¿Planta/puerta?", agent: DocumentIntakeAgent, parser: escalera_piso_puerta}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: referencia_catastral, source_path: inmueble.referencia_catastral, label: "Referencia Catastral", phase: intake, required: true, chat: {question: "¿Ref. catastral?", agent: ConsistencyAuditorAgent, parser: referencia_catastral}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: titular_nombre, source_path: inmueble.titular_nombre, label: "Propietario", phase: intake, required: true, chat: {question: "¿Nombre?", agent: FilingCasuistryAgent, parser: titular_nombre}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: titular_nif, source_path: inmueble.titular_nif, label: "NIF", phase: intake, required: true, chat: {question: "¿NIF?", agent: FilingCasuistryAgent, parser: nif}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: titular_telefono, source_path: inmueble.titular_telefono, label: "Teléfono", phase: intake, required: false, chat: {question: "¿Teléfono (opt)?", agent: DocumentIntakeAgent, parser: telefono_es}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: titular_email, source_path: inmueble.titular_email, label: "Email", phase: intake, required: false, chat: {question: "¿Email (opt)?", agent: DocumentIntakeAgent, parser: email}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: superficie_util_m2, source_path: inmueble.superficie_util_m2, label: "Superficie (m²)", phase: intake, required: true, chat: {question: "¿Superficie?", agent: TechnicalCalcAgent, parser: numero_positivo}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: anio_construccion, source_path: inmueble.anio_construccion, label: "Año", phase: intake, required: true, chat: {question: "¿Año?", agent: TechnicalCalcAgent, parser: anio}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: altura_libre_m, source_path: inmueble.altura_libre_m, label: "Altura libre (m)", phase: intake, required: true, chat: {question: "¿Altura?", agent: TechnicalCalcAgent, parser: numero_positivo_altura}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: orientacion, source_path: inmueble.orientacion, label: "Orientación", phase: visita, required: true, chat: {question: "¿Orientación?", agent: TechnicalCalcAgent, parser: orientacion}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: sistema_constructivo, source_path: inmueble.sistema_constructivo, label: "Sistema constructivo", phase: visita, required: true, chat: {question: "¿Fachada?", agent: TechnicalCalcAgent, parser: texto_libre}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: tipo_ventanas, source_path: inmueble.tipo_ventanas, label: "Ventanas", phase: visita, required: true, chat: {question: "¿Ventanas?", agent: TechnicalCalcAgent, parser: texto_libre}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: tipo_vidrio, source_path: inmueble.tipo_vidrio, label: "Vidrio", phase: visita, required: true, chat: {question: "¿Vidrio?", agent: TechnicalCalcAgent, parser: texto_libre}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: protecciones_solares, source_path: inmueble.protecciones_solares, label: "Protecciones", phase: visita, required: true, chat: {question: "¿Protecciones?", agent: TechnicalCalcAgent, parser: texto_libre}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: sistema_acs, source_path: inmueble.sistema_acs, label: "ACS", phase: visita, required: true, chat: {question: "¿ACS?", agent: TechnicalCalcAgent, parser: texto_libre}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: sistema_calefaccion, source_path: inmueble.sistema_calefaccion, label: "Calefacción", phase: visita, required: true, chat: {question: "¿Calefacción?", agent: TechnicalCalcAgent, parser: texto_libre}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: inspection_date, source_path: borrador_tecnico.inspection_date, label: "Fecha de visita", phase: cierre, required: true, required_when: {cee_phase: [existente, edificio_terminado]}, chat: {question: "¿Cuándo la visita? (hoy/2026-12-15)", agent: DocumentIntakeAgent, parser: fecha_relativa_o_iso}, inference: {allow_default: false}, appears_in: [informe_tecnico]}
+  - {key: inspection_time, source_path: borrador_tecnico.inspection_time, label: "Hora", phase: cierre, required: false, chat: {question: "¿Qué hora? (ej 10:30)", agent: DocumentIntakeAgent, parser: hora_hm}, inference: {allow_default: false}, appears_in: [informe_tecnico]}

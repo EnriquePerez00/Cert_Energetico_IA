@@ -136,10 +136,20 @@ class GeminiClient:
         return target_model or self.model
 
     @staticmethod
-    def _effective_max_tokens(model_id: str, requested: int) -> int:
-        # Los modelos con reasoning interno (ej. gemini-2.5/3.5/3.8-flash, gpt-5) consumen tokens de pensamiento
-        # antes del contenido visible; garantizamos margen suficiente para no truncar la salida JSON.
+    def _effective_max_tokens(model_id: str, requested: int, light: bool = False) -> int:
+        """Calcula max_output_tokens considerando overhead de thinking models.
+        
+        Los modelos con reasoning interno (gemini-3.8-flash, gpt-5) consumen tokens 
+        de pensamiento antes del contenido visible. Si light=True, respetamos el valor 
+        solicitado sin forzar mínimos (para clasificaciones cortas).
+        """
+        if light:
+            return requested
         low = (model_id or "").lower()
+        if low.startswith(_THINKING_MODEL_PREFIXES) and "lite" not in low:
+            return max(requested, 2048)
+        return requested
+
     def _record_telemetry(
         self,
         agent_name: str,
@@ -148,6 +158,7 @@ class GeminiClient:
         completion_tokens: int,
         latency_ms: float,
         success: bool,
+        error_type: Optional[str] = None,
     ) -> None:
         """Registra un evento de telemetría si hay callback configurado (best-effort)."""
         if not self.telemetry_callback:
@@ -155,7 +166,7 @@ class GeminiClient:
         
         try:
             from core.models.telemetry import UsageEvent
-            from core.models.context import get_user_context, get_case_context
+            from core.models.context import get_user_context, get_case_context, accumulate_turn_telemetry
             from core.storage.telemetry_store import ModelPricing
             
             user_id = get_user_context() or "unknown"
@@ -192,16 +203,22 @@ class GeminiClient:
                 estimated_cost_usd=cost,
                 latency_ms=latency_ms,
                 success=success,
+                error_type=error_type,
             )
             self.telemetry_callback(event)
+            
+            # Acumular en el contextvar del turno (best-effort)
+            if success:
+                accumulate_turn_telemetry(
+                    agent_name=agent_name,
+                    n_llm_calls=1,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                    cost_usd=cost,
+                )
         except Exception:
             # Best-effort: no fallar si hay error en telemetría
             pass
-
-
-        if low.startswith(_THINKING_MODEL_PREFIXES) and "lite" not in low:
-            return max(requested, 2048)
-        return requested
 
     def list_available_models(self) -> list[str]:
         """Consulta los modelos disponibles en el proxy LiteLLM local."""
@@ -233,6 +250,7 @@ class GeminiClient:
         max_output_tokens: int = 600,
         json_mode: bool = False,
         temperature: float = 0.2,
+        light: bool = False,
     ) -> Optional[str]:
         if not self.enabled:
             return None
@@ -243,6 +261,8 @@ class GeminiClient:
         )
 
         if self.provider == "litellm" and self._http is not None:
+            import time
+            
             messages: list[dict[str, Any]] = []
             if system_prompt:
                 messages.append({"role": "system", "content": system_prompt})
@@ -251,14 +271,31 @@ class GeminiClient:
                 "model": target_model,
                 "messages": messages,
                 "temperature": temperature,
-                "max_tokens": self._effective_max_tokens(target_model, max_output_tokens),
+                "max_tokens": self._effective_max_tokens(target_model, max_output_tokens, light=light),
             }
             if json_mode:
                 body["response_format"] = {"type": "json_object"}
+            
+            t0 = time.perf_counter()
             try:
                 resp = self._http.post("/chat/completions", json=body)
                 resp.raise_for_status()
                 data = resp.json()
+                latency_ms = (time.perf_counter() - t0) * 1000
+                
+                # Registrar telemetría
+                usage = data.get("usage", {})
+                prompt_tokens = usage.get("prompt_tokens", 0)
+                completion_tokens = usage.get("completion_tokens", 0)
+                self._record_telemetry(
+                    agent_name=agent_name or "CaseOrchestratorAgent",
+                    model_id=target_model,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                    latency_ms=latency_ms,
+                    success=True,
+                )
+                
                 choices = data.get("choices") or []
                 if not choices:
                     return None
@@ -269,14 +306,26 @@ class GeminiClient:
                         str(part.get("text", "")) for part in content if isinstance(part, dict)
                     )
                 return str(content or "").strip() or None
-            except Exception:
+            except Exception as e:
+                latency_ms = (time.perf_counter() - t0) * 1000
+                self._record_telemetry(
+                    agent_name=agent_name or "CaseOrchestratorAgent",
+                    model_id=target_model,
+                    prompt_tokens=0,
+                    completion_tokens=0,
+                    latency_ms=latency_ms,
+                    success=False,
+                    error_type=type(e).__name__,
+                )
                 return None
 
         if self._client is None:
             return None
         try:
             from google.genai import types  # type: ignore
-
+            import time
+            
+            t0 = time.perf_counter()
             cfg_kwargs: dict[str, Any] = {
                 "system_instruction": system_prompt,
                 "temperature": temperature,
@@ -289,8 +338,28 @@ class GeminiClient:
                 contents=user_prompt,
                 config=types.GenerateContentConfig(**cfg_kwargs),
             )
+            latency_ms = (time.perf_counter() - t0) * 1000
+            # Registrar telemetría (best-effort, sin tokens detallados en genai)
+            self._record_telemetry(
+                agent_name=agent_name or "CaseOrchestratorAgent",
+                model_id=target_model,
+                prompt_tokens=0,  # genai no expone tokens
+                completion_tokens=0,
+                latency_ms=latency_ms,
+                success=True,
+            )
             return (response.text or "").strip() or None
-        except Exception:
+        except Exception as e:
+            latency_ms = (time.perf_counter() - t0) * 1000
+            self._record_telemetry(
+                agent_name=agent_name or "CaseOrchestratorAgent",
+                model_id=target_model,
+                prompt_tokens=0,
+                completion_tokens=0,
+                latency_ms=latency_ms,
+                success=False,
+                error_type=type(e).__name__,
+            )
             return None
 
     def extract_chat_facts_json(

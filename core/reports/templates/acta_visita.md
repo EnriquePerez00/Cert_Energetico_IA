@@ -42,6 +42,30 @@ Las partes firmantes hacen constar de manera fehaciente que el técnico arriba i
 - Inspección visual y toma de datos de las placas de características técnicas de los sistemas de ACS ({{ inmueble.sistema_acs or 'sistema de ACS instalado' }}) y climatización ({{ inmueble.sistema_climatizacion or inmueble.sistema_calefaccion or inmueble.sistema_refrigeracion or 'sistema de climatización instalado' }}).
 - Registro fotográfico del estado actual del inmueble, envolvente e instalaciones.
 
+## 3.1. Datos técnicos capturados en la visita
+
+{%- if blank_mode %}
+- **Altura libre de estancias:** __________m
+- **Superficie útil:** __________m²
+- **Año de construcción:** __________
+- **Sistema constructivo:** _____________________________
+- **Tipo de ventanas:** _____________________________
+- **Sistema ACS:** _____________________________
+- **Sistema de calefacción:** _____________________________
+{%- else %}
+- **Altura libre de estancias:** {{ inmueble.altura_libre_m or '[Pendiente]' }} m
+- **Superficie útil:** {{ inmueble.superficie_util_m2 or '[Pendiente]' }} m²
+- **Año de construcción:** {{ inmueble.anio_construccion or '[Pendiente]' }}
+- **Sistema constructivo:** {{ inmueble.sistema_constructivo or '[Pendiente]' }}
+- **Tipo de ventanas:** {{ inmueble.tipo_ventanas or '[Pendiente]' }}
+- **Tipo de vidrio:** {{ inmueble.tipo_vidrio or '[Pendiente]' }}
+- **Protecciones solares:** {{ inmueble.protecciones_solares or '[Sin protección solar]' }}
+- **Sistema ACS:** {{ inmueble.sistema_acs or '[Pendiente]' }}
+- **Sistema de calefacción:** {{ inmueble.sistema_calefaccion or '[Pendiente]' }}
+- **Notas del técnico:** {{ draft.technician_notes or '[Sin observaciones]' }}
+{%- endif %}
+
+
 {%- if blank_mode %}
 En prueba de conformidad y para que conste ante el **{% if inmueble.ccaa == 'ES-CT' %}Institut Català d'Energia (ICAEN){% else %}autoridad competente{% endif %}** y a los efectos del RD 390/2021, se firma la presente acta por duplicado.
 

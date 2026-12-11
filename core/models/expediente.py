@@ -365,6 +365,11 @@ def source_precedence(source: str) -> int:
     return 50
 
 
+def is_external_official_source(source: str) -> bool:
+    """Determina si una fuente es oficial/externa (precedencia == 80: Catastro, IBI, Escritura, XML, API catastral)."""
+    return source_precedence(source) == 80
+
+
 class ProvenanceValue(BaseModel):
     """Dato estructurado con origen, fecha, confianza y estado de validación."""
 
@@ -531,12 +536,18 @@ class InmuebleData(BaseModel):
         conflict: Optional[dict[str, Any]] = None
 
         if existing is not None and existing.value != value:
+            existing_prec = source_precedence(existing.source)
+            new_prec = source_precedence(source)
             conflict = {
                 "field": field_name,
                 "existing_value": existing.value,
                 "existing_source": existing.source,
+                "existing_precedence": existing_prec,
+                "existing_is_external": is_external_official_source(existing.source),
                 "new_value": value,
                 "new_source": source,
+                "new_precedence": new_prec,
+                "requires_user_validation": is_external_official_source(existing.source) and new_prec < existing_prec,
             }
             if existing.validated and not validated:
                 existing.previous_values.append(
@@ -612,7 +623,7 @@ class InmuebleData(BaseModel):
                 self.normativa_termica_aplicable = norm
         if field_name == "sistema_calefaccion" and value and not self.sistema_climatizacion:
             self.sistema_climatizacion = str(value)
-        return conflict
+        return None  # Conflict solo si fue rechazada
 
     def invalidate_catastro_derived_fields(self, *, keep_fields: Optional[set[str]] = None) -> list[str]:
         """Invalida campos derivados de una finca/RC previa cuando el usuario corrige a otra dirección."""
@@ -867,6 +878,114 @@ class TechnicalDraft(BaseModel):
         description="presencial | remota_con_datos | no_requiere_proyecto",
     )
     visit_data_complete: bool = False
+    # Provenance tracking for fields like inspection_date, technician_* (Paso 1b)
+    campos_provenance: dict[str, ProvenanceValue] = Field(default_factory=dict)
+
+    def set_field_with_provenance(
+        self,
+        field_name: str,
+        value: Any,
+        source: str,
+        confidence: float = 0.85,
+        validated: bool = False,
+        needs_confirmation: bool = False,
+        confirmation_question: Optional[str] = None,
+        force_override: bool = False,
+    ) -> Optional[dict[str, Any]]:
+        """Escribe un campo con provenance, respetando precedencia y protección de datos validados."""
+        existing = self.campos_provenance.get(field_name)
+        conflict: Optional[dict[str, Any]] = None
+
+        if existing is not None and existing.value != value:
+            conflict = {
+                "field": field_name,
+                "existing_value": existing.value,
+                "existing_source": existing.source,
+                "new_value": value,
+                "new_source": source,
+            }
+            if existing.validated and not validated:
+                existing.previous_values.append(
+                    {
+                        "proposed_value": value,
+                        "source": source,
+                        "timestamp": utc_now_iso(),
+                        "confidence": confidence,
+                        "rejected_because_validated": True,
+                    }
+                )
+                return conflict
+
+            if (
+                not validated
+                and not force_override
+                and source_precedence(source) < source_precedence(existing.source)
+            ):
+                existing.previous_values.append(
+                    {
+                        "proposed_value": value,
+                        "source": source,
+                        "timestamp": utc_now_iso(),
+                        "confidence": confidence,
+                        "rejected_by_precedence": True,
+                    }
+                )
+                if confidence >= 0.70:
+                    existing.status = EstadoCampo.CONFLICTO
+                return conflict
+
+            history = list(existing.previous_values)
+            history.append(
+                {
+                    "value": existing.value,
+                    "source": existing.source,
+                    "updated_at": existing.updated_at,
+                    "confidence": existing.confidence,
+                }
+            )
+            new_status = (
+                EstadoCampo.VALIDADO
+                if validated
+                else (
+                    EstadoCampo.PROPUESTO
+                    if (needs_confirmation or source.startswith("inferred:"))
+                    else (EstadoCampo.VALIDADO if confidence >= 0.85 else EstadoCampo.PROPUESTO)
+                )
+            )
+            self.campos_provenance[field_name] = ProvenanceValue(
+                value=value,
+                source=source,
+                confidence=confidence,
+                validated=validated,
+                status=new_status,
+                needs_confirmation=needs_confirmation,
+                confirmation_question=confirmation_question,
+                previous_values=history,
+            )
+        else:
+            new_status = (
+                EstadoCampo.VALIDADO
+                if validated
+                else (
+                    EstadoCampo.PROPUESTO
+                    if (needs_confirmation or source.startswith("inferred:"))
+                    else (EstadoCampo.VALIDADO if confidence >= 0.85 else EstadoCampo.PROPUESTO)
+                )
+            )
+            self.campos_provenance[field_name] = ProvenanceValue(
+                value=value,
+                source=source,
+                confidence=confidence,
+                validated=validated,
+                status=new_status,
+                needs_confirmation=needs_confirmation,
+                confirmation_question=confirmation_question,
+            )
+
+        if hasattr(self, field_name):
+            setattr(self, field_name, value)
+        return None  # Conflict solo si fue rechazada
+
 
 
 class SignatureEvidence(BaseModel):
@@ -923,6 +1042,114 @@ class FilingPackage(BaseModel):
         description="pending_external_mcp | ready_for_mcp | submitted_via_mcp | completed",
     )
     blocking_reasons: list[str] = Field(default_factory=list)
+    # Provenance tracking for fields like acta_visita_firmada, technician_signed, etc. (Paso 1b)
+    campos_provenance: dict[str, ProvenanceValue] = Field(default_factory=dict)
+
+    def set_field_with_provenance(
+        self,
+        field_name: str,
+        value: Any,
+        source: str,
+        confidence: float = 0.85,
+        validated: bool = False,
+        needs_confirmation: bool = False,
+        confirmation_question: Optional[str] = None,
+        force_override: bool = False,
+    ) -> Optional[dict[str, Any]]:
+        """Escribe un campo con provenance, respetando precedencia y protección de datos validados."""
+        existing = self.campos_provenance.get(field_name)
+        conflict: Optional[dict[str, Any]] = None
+
+        if existing is not None and existing.value != value:
+            conflict = {
+                "field": field_name,
+                "existing_value": existing.value,
+                "existing_source": existing.source,
+                "new_value": value,
+                "new_source": source,
+            }
+            if existing.validated and not validated:
+                existing.previous_values.append(
+                    {
+                        "proposed_value": value,
+                        "source": source,
+                        "timestamp": utc_now_iso(),
+                        "confidence": confidence,
+                        "rejected_because_validated": True,
+                    }
+                )
+                return conflict
+
+            if (
+                not validated
+                and not force_override
+                and source_precedence(source) < source_precedence(existing.source)
+            ):
+                existing.previous_values.append(
+                    {
+                        "proposed_value": value,
+                        "source": source,
+                        "timestamp": utc_now_iso(),
+                        "confidence": confidence,
+                        "rejected_by_precedence": True,
+                    }
+                )
+                if confidence >= 0.70:
+                    existing.status = EstadoCampo.CONFLICTO
+                return conflict
+
+            history = list(existing.previous_values)
+            history.append(
+                {
+                    "value": existing.value,
+                    "source": existing.source,
+                    "updated_at": existing.updated_at,
+                    "confidence": existing.confidence,
+                }
+            )
+            new_status = (
+                EstadoCampo.VALIDADO
+                if validated
+                else (
+                    EstadoCampo.PROPUESTO
+                    if (needs_confirmation or source.startswith("inferred:"))
+                    else (EstadoCampo.VALIDADO if confidence >= 0.85 else EstadoCampo.PROPUESTO)
+                )
+            )
+            self.campos_provenance[field_name] = ProvenanceValue(
+                value=value,
+                source=source,
+                confidence=confidence,
+                validated=validated,
+                status=new_status,
+                needs_confirmation=needs_confirmation,
+                confirmation_question=confirmation_question,
+                previous_values=history,
+            )
+        else:
+            new_status = (
+                EstadoCampo.VALIDADO
+                if validated
+                else (
+                    EstadoCampo.PROPUESTO
+                    if (needs_confirmation or source.startswith("inferred:"))
+                    else (EstadoCampo.VALIDADO if confidence >= 0.85 else EstadoCampo.PROPUESTO)
+                )
+            )
+            self.campos_provenance[field_name] = ProvenanceValue(
+                value=value,
+                source=source,
+                confidence=confidence,
+                validated=validated,
+                status=new_status,
+                needs_confirmation=needs_confirmation,
+                confirmation_question=confirmation_question,
+            )
+
+        if hasattr(self, field_name):
+            setattr(self, field_name, value)
+        return None  # Conflict solo si fue rechazada
+
     submission_reference: Optional[str] = None
     label_code: Optional[str] = None
     fecha_caducidad_cee: Optional[str] = None
@@ -1004,6 +1231,36 @@ class PendingFieldRequest(BaseModel):
     created_at: str = Field(default_factory=utc_now_iso)
 
 
+class PendingSubstitutionProposal(BaseModel):
+    """Propuesta de sustitución de un valor existente (típicamente de fuente externa/oficial) 
+    por un valor nuevo (manual/chat), sujeta a validación explícita del usuario.
+    
+    Se genera cuando:
+    - Ya existe un valor para un campo desde fuente oficial (Catastro, IBI, etc., prec.==80)
+    - Llega un valor nuevo distinto desde chat/manual (prec.==75)
+    - El nuevo valor no puede pisar el antiguo por precedencia
+    - Necesitamos que el usuario valide explícitamente si sustituir o mantener el externo
+    """
+
+    field_name: str
+    label: str
+    existing_value: Any
+    existing_source: str
+    proposed_value: Any
+    proposed_source: str
+    question: str = Field(
+        default="",
+        description="Texto de pregunta naturalizado para mostrar al usuario (ej. '¿Sustituir 80 m² por 85 m²?')",
+    )
+    is_external_conflict: bool = Field(
+        default=True,
+        description="True si el valor existente es de fuente externa oficial que prevale sobre el manual",
+    )
+    notified_in_chat: bool = False
+    created_at: str = Field(default_factory=utc_now_iso)
+
+
+
 class InformeTecnicoSignatureParty(BaseModel):
     """Evidencia de firma digital individual (técnico certificador o cliente/propietario)."""
 
@@ -1021,6 +1278,7 @@ class InformeTecnicoSignatureParty(BaseModel):
     user_agent: Optional[str] = None
     document_sha256: Optional[str] = None
     verification_hash: Optional[str] = None
+
 
 
 class InformeTecnicoSignatureWorkflow(BaseModel):
@@ -1091,6 +1349,10 @@ class Expediente(BaseModel):
     paquete_registro: FilingPackage = Field(default_factory=FilingPackage)
     tramites_pago: list[TramitePago] = Field(default_factory=list)
     pending_field_requests: list[PendingFieldRequest] = Field(default_factory=list)
+    pending_substitutions: list[PendingSubstitutionProposal] = Field(
+        default_factory=list,
+        description="Propuestas de sustitución de valores existentes (típicamente externos/oficiales) por valores nuevos (manual/chat), pendientes de validación del usuario.",
+    )
     rejected_field_proposals: list[str] = Field(default_factory=list)
     next_action: str = "Indica la dirección, tipo de inmueble y motivo del certificado (venta, alquiler, obra nueva, reforma, ITE o uso público)."
     mensajes: list[ChatMessage] = Field(default_factory=list)

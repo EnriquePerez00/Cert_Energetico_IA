@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 from typing import Optional
 
+import anyio
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 
 logger = logging.getLogger("cert_energetico_ia.web")
@@ -19,6 +20,7 @@ from core.models.user_profile import PerfilUsuario
 from core.storage.sqlite_store import SQLiteCaseStore
 from core.swarm.context_router import build_case_context
 from core.swarm.orchestrator import CaseOrchestratorAgent
+from core.models.context import set_case_context, set_user_context
 
 
 BASE_WEB_DIR = Path(__file__).resolve().parent
@@ -31,7 +33,8 @@ def create_app(
     from core.llm.gemini_client import GeminiClient
 
     store = SQLiteCaseStore(data_dir=data_dir)
-    llm = GeminiClient(enable_llm=enable_llm)
+    # Conectar callback de telemetría
+    llm = GeminiClient(enable_llm=enable_llm, telemetry_callback=store.telemetry.record_usage_event)
 
     def _sync_proxy_models() -> list[str]:
         if llm.enabled and llm.provider == "litellm":
@@ -186,6 +189,7 @@ def create_app(
         apellidos: str = Form(""),
         numero_colegiado: str = Form(""),
         nif: str = Form(""),
+        titulo_habilitante: Optional[str] = Form(""),
         factura_empresa: Optional[str] = Form(None),
         razon_social: Optional[str] = Form(""),
         cif: Optional[str] = Form(""),
@@ -206,6 +210,7 @@ def create_app(
             apellidos=apellidos.strip(),
             numero_colegiado=numero_colegiado.strip(),
             nif=nif.strip().upper(),
+            titulo_habilitante=titulo_habilitante.strip() if titulo_habilitante else "",
             factura_empresa=is_empresa,
             razon_social=razon_social.strip() if razon_social else "",
             cif=cif.strip().upper() if cif else "",
@@ -355,9 +360,20 @@ def create_app(
         files: list[UploadFile] = File(default=[]),
         active_tab: str = Form("fases"),
     ):
+        """
+        Endpoint de turno de chat.
+        - Fase rápida (sub-100ms): recibe mensaje y retorna panel con spinner visible.
+        - Fase pesada (en threadpool, no bloquea event loop): procesa LLM y actualiza panel.
+        
+        ⚠️ ROBUSTEZ: envuelto en try/except para garantizar respuesta visible ante errores.
+        """
         exp = store.get(case_id)
         if not exp:
             raise HTTPException(status_code=404, detail="Expediente no encontrado")
+
+        # Setear contextvars para propagación de user_id y case_id en telemetría
+        set_case_context(case_id)
+        set_user_context("default")  # TODO: obtener user_id real si hay auth
 
         uploads: list[tuple[str, bytes, str]] = []
         for f in files:
@@ -365,10 +381,44 @@ def create_app(
                 data = await f.read()
                 uploads.append((f.filename, data, f.content_type or "application/octet-stream"))
 
-        orchestrator.handle_turn(case_id, user_message=message.strip(), uploads=uploads)
+        try:
+            # Ejecutar handle_turn en threadpool para NO bloquear el event loop.
+            # El LLM se procesa aquí sin interferir con otras requests.
+            await anyio.to_thread.run_sync(
+                orchestrator.handle_turn, case_id, message.strip(), uploads
+            )
+        except Exception as e:
+            # Si ocurre cualquier error durante el turno, registrar y añadir un mensaje de error al expediente
+            # sin dejar al usuario sin respuesta (500 silencioso)
+            import logging
+            logger = logging.getLogger("app")
+            logger.error(f"Error procesando turno para {case_id}: {type(e).__name__}: {str(e)}", exc_info=True)
+            
+            # Recargar el expediente (podría estar parcialmente actualizado)
+            exp = store.get(case_id)
+            if exp:
+                # Añadir un mensaje de error visible al usuario (no es 500, el usuario ve el error en el chat)
+                from core.models.expediente import ChatMessage
+                error_msg = (
+                    "⚠️ Se produjo un error procesando tu solicitud. "
+                    "Por favor, inténtalo de nuevo. Si el problema persiste, contacta con soporte."
+                )
+                exp.mensajes.append(
+                    ChatMessage(
+                        role="system",
+                        content=error_msg,
+                        quick_actions=[],
+                        agents_invoked=["ErrorHandler"],
+                    )
+                )
+                store.save(exp)
+        
+        # Retornar el panel actualizado (con la respuesta del LLM, error visible, o sin cambios si falló todo)
         updated = store.get(case_id)
         assert updated is not None
         return _render_workspace_oob(request, updated, active_tab=active_tab)
+
+
 
     @app.post("/cases/{case_id}/findings/{finding_id}/resolve", response_class=HTMLResponse)
     async def resolve_finding(
@@ -1407,6 +1457,45 @@ def create_app(
         except Exception as e:
             raise HTTPException(status_code=500, detail=str(e))
 
+    # Paso 5: Endpoint HITL para guardar datos de formulario via bus canónico
+    @app.post("/cases/{case_id}/hitl/save-inspection-data", response_class=HTMLResponse)
+    async def hitl_save_inspection_data(
+        request: Request,
+        case_id: str,
+        inspection_date: Optional[str] = Form(default=None),
+        technician_name: Optional[str] = Form(default=None),
+        altura_libre_m: Optional[float] = Form(default=None),
+    ) -> HTMLResponse:
+        """Guarda datos de inspección HITL via bus canónico (Paso 5)."""
+        from core.swarm.orchestrator import CHAT_FIELD_TO_SOURCE_PATH
+        
+        exp = orchestrator.store.get(case_id)
+        if not exp:
+            raise HTTPException(status_code=404, detail="Case not found")
+        
+        # Construir facts desde los parámetros del formulario
+        facts = [
+            ("borrador_tecnico.inspection_date", inspection_date, "HITL"),
+            ("borrador_tecnico.technician_name", technician_name, "HITL"),
+            ("inmueble.altura_libre_m", altura_libre_m, "HITL"),
+        ]
+        facts = [(path, val, ctx) for path, val, ctx in facts if val is not None and val != ""]
+        
+        # Enrutar facts al bus canónico con máxima prioridad
+        conflicts = orchestrator._commit_canonical_facts(
+            exp,
+            facts,
+            source="technician_form",
+            confidence=1.0,
+            validated=True,
+        )
+        
+        # Guardar expediente actualizado
+        exp = orchestrator.store.save(exp)
+        
+        return _render_workspace_oob(request, exp, active_tab="fases")
+
     return app
 
 app = create_app()
+
