@@ -11,10 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/app'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as AppEquipoRouteImport } from './routes/app/equipo'
-import { Route as AppExpedientesNuevoRouteImport } from './routes/app/expedientes/nuevo'
 import { Route as AppExpedientesIdIndexRouteImport } from './routes/app/expedientes/$id/index'
 import { Route as AppExpedientesIdEmisionRouteImport } from './routes/app/expedientes/$id/emision'
 
@@ -26,6 +26,11 @@ const IndexRoute = IndexRouteImport.update({
 const AppRoute = AppRouteImport.update({
   id: '/app',
   path: '/app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -43,11 +48,6 @@ const AppEquipoRoute = AppEquipoRouteImport.update({
   path: '/equipo',
   getParentRoute: () => AppRoute,
 } as any)
-const AppExpedientesNuevoRoute = AppExpedientesNuevoRouteImport.update({
-  id: '/expedientes/nuevo',
-  path: '/expedientes/nuevo',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppExpedientesIdIndexRoute = AppExpedientesIdIndexRouteImport.update({
   id: '/expedientes/$id/',
   path: '/expedientes/$id/',
@@ -62,19 +62,19 @@ const AppExpedientesIdEmisionRoute = AppExpedientesIdEmisionRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
+  '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/app/equipo': typeof AppEquipoRoute
   '/app/': typeof AppIndexRoute
-  '/app/expedientes/nuevo': typeof AppExpedientesNuevoRoute
   '/app/expedientes/$id/emision': typeof AppExpedientesIdEmisionRoute
   '/app/expedientes/$id/': typeof AppExpedientesIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/app/equipo': typeof AppEquipoRoute
   '/app': typeof AppIndexRoute
-  '/app/expedientes/nuevo': typeof AppExpedientesNuevoRoute
   '/app/expedientes/$id/emision': typeof AppExpedientesIdEmisionRoute
   '/app/expedientes/$id': typeof AppExpedientesIdIndexRoute
 }
@@ -82,10 +82,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
+  '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/app/equipo': typeof AppEquipoRoute
   '/app/': typeof AppIndexRoute
-  '/app/expedientes/nuevo': typeof AppExpedientesNuevoRoute
   '/app/expedientes/$id/emision': typeof AppExpedientesIdEmisionRoute
   '/app/expedientes/$id/': typeof AppExpedientesIdIndexRoute
 }
@@ -94,29 +94,29 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/app'
+    | '/forgot-password'
     | '/login'
     | '/app/equipo'
     | '/app/'
-    | '/app/expedientes/nuevo'
     | '/app/expedientes/$id/emision'
     | '/app/expedientes/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/forgot-password'
     | '/login'
     | '/app/equipo'
     | '/app'
-    | '/app/expedientes/nuevo'
     | '/app/expedientes/$id/emision'
     | '/app/expedientes/$id'
   id:
     | '__root__'
     | '/'
     | '/app'
+    | '/forgot-password'
     | '/login'
     | '/app/equipo'
     | '/app/'
-    | '/app/expedientes/nuevo'
     | '/app/expedientes/$id/emision'
     | '/app/expedientes/$id/'
   fileRoutesById: FileRoutesById
@@ -124,6 +124,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
 }
 
@@ -141,6 +142,13 @@ declare module '@tanstack/react-router' {
       path: '/app'
       fullPath: '/app'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -164,13 +172,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEquipoRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/expedientes/nuevo': {
-      id: '/app/expedientes/nuevo'
-      path: '/expedientes/nuevo'
-      fullPath: '/app/expedientes/nuevo'
-      preLoaderRoute: typeof AppExpedientesNuevoRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/app/expedientes/$id/': {
       id: '/app/expedientes/$id/'
       path: '/expedientes/$id'
@@ -191,7 +192,6 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppEquipoRoute: typeof AppEquipoRoute
   AppIndexRoute: typeof AppIndexRoute
-  AppExpedientesNuevoRoute: typeof AppExpedientesNuevoRoute
   AppExpedientesIdEmisionRoute: typeof AppExpedientesIdEmisionRoute
   AppExpedientesIdIndexRoute: typeof AppExpedientesIdIndexRoute
 }
@@ -199,7 +199,6 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppEquipoRoute: AppEquipoRoute,
   AppIndexRoute: AppIndexRoute,
-  AppExpedientesNuevoRoute: AppExpedientesNuevoRoute,
   AppExpedientesIdEmisionRoute: AppExpedientesIdEmisionRoute,
   AppExpedientesIdIndexRoute: AppExpedientesIdIndexRoute,
 }
@@ -209,6 +208,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
+  ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
 }
 export const routeTree = rootRouteImport

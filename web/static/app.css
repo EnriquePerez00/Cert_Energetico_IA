@@ -182,19 +182,18 @@ dialog::backdrop {
   min-inline-size: 0;
 }
 
-@media (min-width: 1024px) {
-  .workspace-col-left {
-    flex: 0 0 var(--left-col-width);
-    min-inline-size: 220px;
-  }
-  .workspace-col-center {
-    flex: 1 1 0%;
-    min-inline-size: 320px;
-  }
-  .workspace-col-right {
-    flex: 0 0 var(--right-col-width);
-    min-inline-size: 280px;
-  }
+/* Aplicar flex layout para 3 columnas siempre (incluso en embeds estrechos) */
+.workspace-col-left {
+  flex: 0 0 var(--left-col-width);
+  min-inline-size: 220px;
+}
+.workspace-col-center {
+  flex: 1 1 0%;
+  min-inline-size: 320px;
+}
+.workspace-col-right {
+  flex: 0 0 var(--right-col-width);
+  min-inline-size: 280px;
 }
 
 .workspace-col-right.is-collapsed,
@@ -204,6 +203,7 @@ dialog::backdrop {
 
 .col-resizer {
   position: relative;
+  display: flex;
   align-items: center;
   justify-content: center;
   inline-size: 8px;

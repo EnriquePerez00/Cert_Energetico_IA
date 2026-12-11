@@ -21,6 +21,10 @@ export default defineConfig({
           target: process.env.BACKEND_URL || "http://localhost:8081",
           changeOrigin: true,
         },
+        "/static": {
+          target: process.env.BACKEND_URL || "http://localhost:8081",
+          changeOrigin: true,
+        },
       },
     },
   },

@@ -30,6 +30,8 @@ export const Route = createFileRoute("/app/")({
   },
   beforeLoad: async () => {
     // Validar que el usuario está autenticado
+    // TEMP: disabled in dev para testing
+    if (typeof window === "undefined") return; // Skip en SSR
     try {
       const res = await fetch("/auth/validate", { credentials: "include" });
       if (!res.ok) {
@@ -45,9 +47,9 @@ export const Route = createFileRoute("/app/")({
   },
   head: () => ({
     meta: [
-      { title: "Expedientes \u00b7 EnomIA" },
+      { title: "Expedientes · EnomIA" },
       { name: "description", content: "Expedientes de certificaci\u00f3n energ\u00e9tica en curso y finalizados." },
-      { property: "og:title", content: "Expedientes \u00b7 EnomIA" },
+      { property: "og:title", content: "Expedientes · EnomIA" },
       { property: "og:description", content: "Control de expedientes de certificaci\u00f3n energ\u00e9tica." },
     ],
   }),
@@ -154,7 +156,7 @@ function Panel() {
               {lista.map((e) => (
                 <tr key={e.id} className="hover:bg-muted/40">
                   <td className="px-4 py-3">
-                    <Link to="/app/expedientes/\$id" params={{ id: e.id }} className="font-medium hover:text-primary">
+                    <Link to="/app/expedientes/$id" params={{ id: e.id }} className="font-medium hover:text-primary">
                       {e.id}
                     </Link>
                     <p className="text-xs text-muted-foreground">{e.tipo}</p>
@@ -162,13 +164,13 @@ function Panel() {
                   <td className="px-4 py-3">
                     <p>{e.referencia}</p>
                     <p className="text-xs text-muted-foreground">
-                      {e.municipio} \u00b7 {e.comunidad}
+                      {e.municipio} · {e.comunidad}
                     </p>
                   </td>
                   <td className="px-4 py-3">
                     <PhaseBar exp={e} compacta />
                     <p className="mt-1.5 text-xs text-muted-foreground">
-                      {e.estado === "finalizado" ? "Registrado" : `Fase ${e.fase} \u00b7 ${FASES[e.fase - 1]?.nombre}`} \u00b7{" "}
+                      {e.estado === "finalizado" ? "Registrado" : `Fase ${e.fase} · ${FASES[e.fase - 1]?.nombre}`} ·{" "}
                       {progreso(e)}%
                     </p>
                   </td>
@@ -202,7 +204,7 @@ function Panel() {
                   .map((e) => (
                     <Link
                       key={e.id}
-                      to="/app/expedientes/\$id"
+                      to="/app/expedientes/$id"
                       params={{ id: e.id }}
                       className="block rounded-md border bg-card p-3 hover:border-primary"
                     >

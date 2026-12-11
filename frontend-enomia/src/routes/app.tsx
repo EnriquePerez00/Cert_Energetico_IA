@@ -1,7 +1,10 @@
-import { Link, Outlet, createFileRoute } from "@tanstack/react-router";
-import { FolderKanban, Plus, Users } from "lucide-react";
+import { Link, Outlet, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { FolderKanban, Plus, Users, Loader2 } from "lucide-react";
+import { useState } from "react";
 import { Logo } from "@/components/enomia/brand";
 import { Button } from "@/components/ui/button";
+import { crearExpedienteBackend } from "@/lib/api/expedientes";
+import { useQueryClient } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/app")({
   component: AppLayout,
@@ -13,12 +16,46 @@ const NAV = [
 ] as const;
 
 function AppLayout() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [creando, setCreando] = useState(false);
+
+  const handleNuevoExpediente = async () => {
+    if (creando) return; // Evitar doble clic
+    setCreando(true);
+    try {
+      const id = await crearExpedienteBackend();
+      // Invalidar la query de expedientes para que se refresque la lista
+      await queryClient.invalidateQueries({ queryKey: ["expedientes"] });
+      // Navegar al workspace del nuevo expediente
+      await navigate({ to: "/app/expedientes/$id", params: { id } });
+    } catch (error) {
+      console.error("Error al crear expediente:", error);
+      alert("Error al crear el expediente. Por favor, intenta de nuevo.");
+      setCreando(false);
+    }
+  };
+
   return (
     <div className="flex h-screen min-h-0 bg-background">
       <aside className="flex w-60 shrink-0 flex-col border-r bg-sidebar">
         <div className="px-5 py-4"><Link to="/"><Logo /></Link></div>
         <div className="px-3">
-          <Button asChild className="w-full justify-start"><Link to="/app/expedientes/nuevo"><Plus className="size-4" /> Nuevo expediente</Link></Button>
+          <Button 
+            onClick={handleNuevoExpediente}
+            disabled={creando}
+            className="w-full justify-start"
+          >
+            {creando ? (
+              <>
+                <Loader2 className="size-4 animate-spin mr-2" /> Creando...
+              </>
+            ) : (
+              <>
+                <Plus className="size-4" /> Nuevo expediente
+              </>
+            )}
+          </Button>
         </div>
         <nav className="mt-4 space-y-0.5 px-3">
           {NAV.map((n) => (

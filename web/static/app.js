@@ -62,9 +62,15 @@
   function applyRightWidth(px) {
     const layout = document.getElementById("workspace-layout");
     const resizerRight = document.getElementById("resizer-right");
+    const resizerLeft = document.getElementById("resizer-left");
     const totalWidth = layout ? layout.getBoundingClientRect().width : window.innerWidth;
-    const leftPx = getCurrentWidthPx("--left-col-width", DEFAULT_LEFT_PX);
-    const maxRight = Math.max(MIN_RIGHT_PX, totalWidth - MIN_CENTER_PX - leftPx - RESIZER_PX * 2);
+    
+    // En embed, no existe left-sidebar → leftPx = 0, solo contamos 1 resizer (derecho)
+    const hasLeftSidebar = resizerLeft !== null;
+    const leftPx = hasLeftSidebar ? getCurrentWidthPx("--left-col-width", DEFAULT_LEFT_PX) : 0;
+    const resizersCount = hasLeftSidebar ? 2 : 1;
+    
+    const maxRight = Math.max(MIN_RIGHT_PX, totalWidth - MIN_CENTER_PX - leftPx - RESIZER_PX * resizersCount);
     const clamped = Math.round(Math.max(MIN_RIGHT_PX, Math.min(maxRight, px)));
 
     rootStyle.setProperty("--right-col-width", `${clamped}px`);
@@ -120,7 +126,11 @@
       initialOpen = true;
     }
     setRightPanelOpen(initialOpen, false);
-    applyLeftWidth(savedLeft);
+    
+    // Solo aplicar lógica del panel izquierdo si existe (en workspace standalone, no en embed)
+    if (resizerLeft) {
+      applyLeftWidth(savedLeft);
+    }
 
     // Delegación robusta al hacer click en el botón o cualquier elemento interno (SVG/path/rect)
     document.addEventListener("click", (event) => {
@@ -216,7 +226,9 @@
       });
     };
 
-    bindHorizontalResizer(resizerLeft, "left");
+    if (resizerLeft) {
+      bindHorizontalResizer(resizerLeft, "left");
+    }
     bindHorizontalResizer(resizerRight, "right");
 
     // Recalcular límites si cambia el tamaño de la ventana
@@ -469,5 +481,15 @@
     initWorkspaceLayout();
     initChatDelegation();
     scrollChatToBottom();
+    
+    // Interceptar formulario de perfil de usuario para añadir user_id del query param
+    document.addEventListener("htmx:configRequest", (event) => {
+      if (event.detail.target && event.detail.target.id === "user-profile-form") {
+        // Extraer user_id del query param actual
+        const urlParams = new URLSearchParams(window.location.search);
+        const userId = urlParams.get("user_id") || "default";
+        event.detail.formData.set("user_id", userId);
+      }
+    });
   });
 })();

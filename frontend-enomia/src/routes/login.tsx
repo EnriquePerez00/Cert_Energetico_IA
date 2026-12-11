@@ -46,7 +46,6 @@ function Login() {
       });
 
       if (res.ok) {
-        // Redirect realizado por el servidor; navegar aquí también
         navigate({ to: "/app" });
       } else {
         setError("Email o contraseña inválidos");
@@ -70,7 +69,6 @@ function Login() {
     const confirmPassword = formData.get("confirmPassword") as string;
     const displayName = formData.get("displayName") as string;
 
-    // Validaciones
     if (!displayName.trim()) {
       setError("Por favor ingresa tu nombre");
       setLoading(false);
@@ -194,11 +192,17 @@ function Login() {
                   required
                 />
               </div>
-               <Button type="submit" className="w-full" disabled={loading}>
-                 <LogIn className="size-4 mr-2 bg-primary text-white rounded p-0.5" />
-                 {loading ? "Accediendo..." : "Entrar"}
-               </Button>
-             </form>
+              <Button type="submit" className="w-full" disabled={loading}>
+                <LogIn className="size-4 mr-2 bg-primary text-white rounded p-0.5" />
+                {loading ? "Accediendo..." : "Entrar"}
+              </Button>
+            </form>
+          )}
+
+          {/* REGISTER TAB */}
+          {tab === "register" && (
+            <form onSubmit={handleRegister} className="space-y-4">
+              <h2 className="text-2xl font-semibold">Crear Cuenta</h2>
               <div className="space-y-1.5">
                 <Label htmlFor="register-name">Nombre Completo</Label>
                 <Input

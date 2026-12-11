@@ -25,8 +25,7 @@ function Index() {
         <nav className="flex items-center gap-6 text-sm text-muted-foreground">
           <a href="#proceso" className="hover:text-foreground">Proceso</a>
           <a href="#plataforma" className="hover:text-foreground">Plataforma</a>
-          <Link to="/login" className="hover:text-foreground">Acceder</Link>
-          <Button asChild size="sm"><Link to="/app">Ver demo</Link></Button>
+          <Button asChild variant="secondary" size="sm"><Link to="/login">Entrar</Link></Button>
         </nav>
       </header>
 

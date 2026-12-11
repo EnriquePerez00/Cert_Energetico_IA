@@ -196,10 +196,12 @@ class SQLiteCaseStore:
             conn.commit()
         return cur.rowcount > 0
 
-    def get_user_profile(self) -> PerfilUsuario:
+    def get_user_profile(self, user_id: str = "default") -> PerfilUsuario:
+        """Obtiene el perfil de un usuario. Por defecto usa 'default' para compatibilidad."""
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT payload_json FROM user_profile WHERE id = 'default'",
+                "SELECT payload_json FROM user_profile WHERE id = ?",
+                (user_id,),
             ).fetchone()
         if not row:
             return PerfilUsuario()
@@ -208,19 +210,20 @@ class SQLiteCaseStore:
         except Exception:
             return PerfilUsuario()
 
-    def save_user_profile(self, profile: PerfilUsuario) -> PerfilUsuario:
+    def save_user_profile(self, profile: PerfilUsuario, user_id: str = "default") -> PerfilUsuario:
+        """Guarda el perfil de un usuario. Por defecto usa 'default' para compatibilidad."""
         profile.updated_at = utc_now_iso()
         payload = profile.model_dump_json()
         with self._connect() as conn:
             conn.execute(
                 """
                 INSERT INTO user_profile (id, payload_json, updated_at)
-                VALUES ('default', ?, ?)
+                VALUES (?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     payload_json = excluded.payload_json,
                     updated_at = excluded.updated_at
                 """,
-                (payload, profile.updated_at),
+                (user_id, payload, profile.updated_at),
             )
             conn.commit()
         return profile
