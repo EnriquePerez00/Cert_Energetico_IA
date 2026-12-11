@@ -84,7 +84,7 @@ function Index() {
       <section className="bg-ink text-ink-foreground">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-8 py-14">
           <div className="flex items-center gap-4"><Building2 className="size-8 opacity-70" /><p className="font-display text-2xl font-semibold">Menos tiempo por certificado, cero requisitos olvidados.</p></div>
-          <Button asChild size="lg" variant="secondary"><Link to="/app">Entrar en la demo</Link></Button>
+          <Button asChild size="lg" variant="secondary"><Link to="/login">Entrar</Link></Button>
         </div>
       </section>
       <footer className="mx-auto max-w-6xl px-8 py-8 text-xs text-muted-foreground">© 2026 EnomIA</footer>
