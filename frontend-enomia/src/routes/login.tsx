@@ -4,7 +4,8 @@ import { Logo } from "@/components/enomia/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Mail, AlertCircle } from "lucide-react";
+import { Mail, AlertCircle, LogIn } from "lucide-react";
+
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -193,19 +194,11 @@ function Login() {
                   required
                 />
               </div>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "Accediendo..." : "Entrar"}
-              </Button>
-              <p className="text-center text-xs text-muted-foreground">
-                Demo: test@enomia.com / demo1234
-              </p>
-            </form>
-          )}
-
-          {/* REGISTER TAB */}
-          {tab === "register" && (
-            <form onSubmit={handleRegister} className="space-y-4">
-              <h2 className="text-2xl font-semibold">Crear Cuenta</h2>
+               <Button type="submit" className="w-full" disabled={loading}>
+                 <LogIn className="size-4 mr-2 bg-primary text-white rounded p-0.5" />
+                 {loading ? "Accediendo..." : "Entrar"}
+               </Button>
+             </form>
               <div className="space-y-1.5">
                 <Label htmlFor="register-name">Nombre Completo</Label>
                 <Input
