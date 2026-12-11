@@ -3,13 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cert_Energetico_IA — Plataforma Multi-Agente CEE (MVP v0.1)</title>
+  <title>EnomIA — Certificados energéticos con IA</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <!-- Fuentes EnomIA: Inter (body) + Inter Tight (display) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&display=swap" />
   <link rel="stylesheet" href="/static/app.css" />
   <script src="/static/app.js" defer></script>
 </head>
-<body class="bg-slate-50 text-slate-900 h-screen h-dvh flex flex-col overflow-hidden font-sans antialiased">
+<body class="bg-background text-foreground h-screen h-dvh flex flex-col overflow-hidden font-sans antialiased">
   {% block body %}{% endblock %}
 </body>
 </html>
+

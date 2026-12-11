@@ -172,6 +172,30 @@ def create_app(
                 "oob": False,
             },
         )
+     @app.get(\"/embed/cases/{case_id}\", response_class=HTMLResponse)
+     async def embed_workspace(request: Request, case_id: str, tab: str = \"fases\"):
+         """Renderiza el workspace sin landing, pensado para incrustar en iframe desde el frontend React."""
+         exp = store.get(case_id)
+         if not exp:
+             raise HTTPException(status_code=404, detail="Expediente no encontrado")
+         list_ctx = _get_case_list_context(page=1, per_page=10)
+         case_context = build_case_context(exp, trigger_event="selected")
+         return templates.TemplateResponse(
+             request=request,
+             name="index.html",
+             context={
+                 **list_ctx,
+                 "active_case": exp,
+                 "case_context": case_context,
+                 "active_tab": tab,
+                 "user_profile": store.get_user_profile(),
+                 "llm_enabled": llm.enabled,
+                 "oob": False,
+                 "is_embed": True,
+             },
+         )
+
+
 
     @app.get("/user-profile", response_class=HTMLResponse)
     async def get_user_profile_endpoint(request: Request):

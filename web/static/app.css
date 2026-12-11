@@ -1,13 +1,46 @@
-/* Estilos para la interfaz de hasta 3 columnas redimensionables de Cert_Energetico_IA */
+/* EnomIA – Tokens de diseño (oklch) y estilos para interfaz de 3 columnas */
 :root {
   color-scheme: light;
   --left-col-width: 300px;
   --right-col-width: 400px;
+
+  /* Tokens de color EnomIA (oklch) */
+  --radius: 0.375rem;
+  --background: oklch(0.985 0.003 95);
+  --foreground: oklch(0.22 0.012 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.22 0.012 260);
+  --primary: oklch(0.48 0.11 158);  /* Verde EnomIA */
+  --primary-foreground: oklch(0.985 0.005 158);
+  --muted: oklch(0.955 0.004 95);
+  --muted-foreground: oklch(0.5 0.012 260);
+  --accent: oklch(0.95 0.025 158);
+  --border: oklch(0.905 0.005 95);
+  --warning: oklch(0.72 0.14 75);
+  --ink: oklch(0.19 0.012 260);  /* Negro EnomIA */
+  --ink-foreground: oklch(0.96 0.004 95);
+  --energy-a: oklch(0.5 0.13 152);
+  --energy-b: oklch(0.6 0.15 140);
+  --energy-c: oklch(0.72 0.16 125);
+  --energy-d: oklch(0.86 0.16 100);
+  --energy-e: oklch(0.8 0.15 75);
+  --energy-f: oklch(0.68 0.17 50);
+  --energy-g: oklch(0.58 0.2 27);
+}
+
+body {
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+h1, h2, h3, h4, h5, h6 {
+  font-family: "Inter Tight", "Inter", ui-sans-serif, sans-serif;
+  letter-spacing: -0.02em;
 }
 
 .chat-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: rgb(203, 213, 225) transparent;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
@@ -21,22 +54,18 @@
   display: inline-flex;
 }
 
-/* Mostrar el indicador de procesamiento en el chat como burbuja (flex) */
 #swarm-spinner.htmx-indicator {
   display: none;
 }
 
-/* HTMX añade la clase htmx-request directamente al spinner cuando usa hx-indicator */
 #swarm-spinner.htmx-request {
   display: flex !important;
 }
 
-/* Fallback: si un ancestro tiene htmx-request (ej: cambios en estructura DOM) */
 .htmx-request #swarm-spinner {
   display: flex !important;
 }
 
-/* Animación de los 3 puntos escalonada (efecto "typing") - más pequeños */
 .typing-dots {
   display: inline-flex;
   gap: 3px;
@@ -47,9 +76,9 @@
   width: 5px;
   height: 5px;
   border-radius: 9999px;
-  background-color: #0ea5e9; /* Azul cielo, mucho más visible */
+  background-color: var(--primary);
   animation: typing-bounce 1.2s infinite ease-in-out;
-  opacity: 0.6; /* Más opaco que antes (0.4) */
+  opacity: 0.6;
 }
 
 .typing-dots span:nth-child(2) {
@@ -71,20 +100,11 @@
   }
 }
 
-/* Animación de puntos suspensivos (...) después de "procesando" */
 @keyframes ellipsis {
-  0% {
-    content: '';
-  }
-  33% {
-    content: '.';
-  }
-  66% {
-    content: '..';
-  }
-  100% {
-    content: '...';
-  }
+  0% { content: ''; }
+  33% { content: '.'; }
+  66% { content: '..'; }
+  100% { content: '...'; }
 }
 
 .processing-text::after {
@@ -92,22 +112,14 @@
   display: inline-block;
   width: 1.2em;
   text-align: left;
-  color: #0ea5e9; /* Azul cielo, coherente con puntos */
+  color: var(--primary);
   font-weight: 500;
 }
 
-/* Barra de progreso indeterminada (shimmer / desplazamiento) - OCULTA */
 .progress-bar-shimmer {
   display: none;
-  height: 3px; /* Más grueso para ser más visible */
-  background: linear-gradient(
-    90deg,
-    #0ea5e9 0%,
-    #38bdf8 25%,
-    #0ea5e9 50%,
-    #38bdf8 75%,
-    #0ea5e9 100%
-  );
+  height: 3px;
+  background: linear-gradient(90deg, var(--primary) 0%, var(--accent) 25%, var(--primary) 50%, var(--accent) 75%, var(--primary) 100%);
   background-size: 200% 100%;
   animation: shimmer-move 1.5s infinite linear;
   margin-top: 6px;
@@ -115,18 +127,13 @@
 }
 
 @keyframes shimmer-move {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
-/* Estilo de burbuja para el indicador de procesamiento - SIMPLIFICADO */
 #swarm-spinner {
   margin-top: 4px;
-  scroll-margin-bottom: 100px; /* Garantizar que el spinner quede visible al scroll */
+  scroll-margin-bottom: 100px;
 }
 
 #swarm-spinner .processing-bubble {
@@ -135,7 +142,7 @@
   font-size: 12px;
   line-height: 1.4;
   background: transparent;
-  color: #0c4a6e; /* Texto azul oscuro, legible */
+  color: var(--foreground);
   border: none;
   box-shadow: none;
   display: inline-block;
@@ -144,14 +151,12 @@
   white-space: pre-wrap;
 }
 
-
-/* Deshabilitar botón de enviar y mostrarlo en gris durante procesamiento */
 .htmx-request .chat-submit-btn,
 .htmx-request.chat-submit-btn,
 .chat-submit-btn:disabled,
 .chat-submit-btn[aria-disabled="true"] {
-  background-color: #94a3b8 !important;
-  color: #f1f5f9 !important;
+  background-color: var(--muted) !important;
+  color: var(--muted-foreground) !important;
   cursor: not-allowed !important;
   pointer-events: none !important;
   opacity: 0.75;
@@ -159,23 +164,20 @@
 }
 
 dialog::backdrop {
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(31, 41, 55, 0.45);
   backdrop-filter: blur(2px);
 }
 
-/* Estado activo del botón toggle de la 3ª columna derecha */
 #toggle-right-panel-btn[aria-expanded="true"] {
-  background-color: #1e293b;
-  color: #34d399;
-  border-color: #10b981;
-  box-shadow: 0 0 0 1px #10b981;
+  background-color: var(--accent);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
 }
 
 #toggle-right-panel-btn {
   pointer-events: auto;
 }
 
-/* Layout de 3 columnas verticales con redimensionamiento horizontal en escritorio */
 .workspace-col-center {
   min-inline-size: 0;
 }
@@ -185,34 +187,30 @@ dialog::backdrop {
     flex: 0 0 var(--left-col-width);
     min-inline-size: 220px;
   }
-
   .workspace-col-center {
     flex: 1 1 0%;
     min-inline-size: 320px;
   }
-
   .workspace-col-right {
     flex: 0 0 var(--right-col-width);
     min-inline-size: 280px;
   }
 }
 
-/* Ocultar dinámicamente la 3ª columna y su divisor cuando está colapsada */
 .workspace-col-right.is-collapsed,
 .col-resizer.is-collapsed {
   display: none !important;
 }
 
-/* Divisores verticales entre columnas (arrastre horizontal izq/der) */
 .col-resizer {
   position: relative;
   align-items: center;
   justify-content: center;
   inline-size: 8px;
   cursor: col-resize;
-  background-color: #f8fafc;
-  border-inline-start: 1px solid #e2e8f0;
-  border-inline-end: 1px solid #e2e8f0;
+  background-color: var(--background);
+  border-inline-start: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
   touch-action: none;
   user-select: none;
   transition: background-color 150ms ease, border-color 150ms ease;
@@ -220,12 +218,12 @@ dialog::backdrop {
 
 .col-resizer:hover,
 .col-resizer.is-active {
-  background-color: #ecfdf5;
-  border-color: #6ee7b7;
+  background-color: var(--accent);
+  border-color: var(--primary);
 }
 
 .col-resizer:focus-visible {
-  outline: 2px solid #059669;
+  outline: 2px solid var(--primary);
   outline-offset: -2px;
 }
 
@@ -233,13 +231,13 @@ dialog::backdrop {
   inline-size: 3px;
   block-size: 40px;
   border-radius: 9999px;
-  background-color: #cbd5e1;
+  background-color: var(--border);
   transition: background-color 150ms ease, block-size 150ms ease;
 }
 
 .col-resizer:hover .col-resizer-grip,
 .col-resizer.is-active .col-resizer-grip {
-  background-color: #10b981;
+  background-color: var(--primary);
   block-size: 56px;
 }
 
@@ -249,7 +247,6 @@ body.is-resizing-horizontal * {
   user-select: none !important;
 }
 
-/* Utilidad accesible (mantiene el input file y labels SR-only en el árbol de accesibilidad) */
 .visually-hidden {
   position: absolute;
   clip-path: inset(50%);
@@ -262,10 +259,9 @@ body.is-resizing-horizontal * {
   white-space: nowrap;
 }
 
-/* Indicador de foco visible para el botón clip asociado al input file */
 .visually-hidden:focus-visible + .chat-attach-btn {
-  outline: 2px solid #059669;
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
-  background-color: #ecfdf5;
-  color: #047857;
+  background-color: var(--accent);
+  color: var(--foreground);
 }
